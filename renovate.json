@@ -1,4 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>moritzbrantner/coding-agent-conventions"]
+  "extends": ["github>moritzbrantner/coding-agent-conventions"],
+  "packageRules": [
+    {
+      "description": "moenarch-semantic-core is not published to crates.io yet; it only resolves through source-mode activation, so Renovate cannot update it or lock against it. Remove this rule once a normal release publishes it (owner decision 2026-12-01).",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["moenarch-semantic-core"],
+      "enabled": false
+    }
+  ]
 }

@@ -15,19 +15,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_SHA = "b8b29cf8db0b86ed1b133a18155adf24992f9483"
+# moenarch crates use caret X.Y ranges so Cargo can unify one version across
+# consumers (owner decision 2026-12-01); Cargo.lock pins the exact build.
 EXPECTED_EXTERNAL = {
-    "audio-contracts": ("moenarch-audio-contracts", "=0.2.0"),
-    "data-inversion-core": ("moenarch-data-inversion-core", "=0.2.0"),
-    "math-geometry-2d": ("moenarch-math-geometry-2d", "=0.2.0"),
-    "math-linear": ("moenarch-math-linear", "=0.2.0"),
-    "media-core": ("moenarch-media-core", "=0.2.0"),
-    "model-runtime": ("moenarch-model-runtime", "=0.1.1"),
-    "numbers-core": ("moenarch-numbers-core", "=0.2.0"),
-    "runtime-core": ("moenarch-runtime-core", "=0.2.1"),
-    "runtime-onnx": ("moenarch-runtime-onnx", "=0.1.1"),
+    "audio-contracts": ("moenarch-audio-contracts", "0.2"),
+    "data-inversion-core": ("moenarch-data-inversion-core", "0.2"),
+    "math-geometry-2d": ("moenarch-math-geometry-2d", "0.2"),
+    "math-linear": ("moenarch-math-linear", "0.2"),
+    "media-core": ("moenarch-media-core", "0.2"),
+    "model-runtime": ("moenarch-model-runtime", "0.1"),
+    "numbers-core": ("moenarch-numbers-core", "0.2"),
+    "runtime-core": ("moenarch-runtime-core", "0.2"),
+    "runtime-onnx": ("moenarch-runtime-onnx", "0.1"),
     "scenedetect-core": ("scenedetect-core", "=0.1.0"),
-    "tensor-data": ("moenarch-tensor-data", "=0.2.0"),
-    "text-core": ("moenarch-text-core", "=0.1.1"),
+    "tensor-data": ("moenarch-tensor-data", "0.2"),
+    "text-core": ("moenarch-text-core", "0.1"),
 }
 REQUIRED_REGISTRY_PACKAGES = (
     ("moenarch-audio-contracts", "0.2.0"),
@@ -164,7 +166,7 @@ def validate() -> list[str]:
     for key, (package, version) in EXPECTED_EXTERNAL.items():
         value = workspace_dependencies.get(key)
         if not isinstance(value, dict):
-            errors.append(f"missing exact external dependency {key}")
+            errors.append(f"missing external dependency {key}")
             continue
         if value.get("package", key) != package or value.get("version") != version:
             errors.append(f"{key} must resolve as {package} {version}")
