@@ -1,25 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "github>moritzbrantner/coding-agent-conventions"
-  ],
-  "packageRules": [
-    {
-      "description": "moenarch-semantic-core is not published to crates.io yet; it only resolves through source-mode activation, so Renovate cannot update it or lock against it. Remove this rule once a normal release publishes it (owner decision 2026-12-01).",
-      "matchManagers": [
-        "cargo"
-      ],
-      "matchPackageNames": [
-        "moenarch-semantic-core"
-      ],
-      "enabled": false
-    },
-    {
-      "description": "Renovate cannot regenerate Cargo.lock here while moenarch-semantic-core is unpublished (cargo: no matching package named moenarch-semantic-core). In-range Cargo updates only change Cargo.lock, so each one ended as an empty commit ('Detected empty commit - aborting git push'). 'replace' proposes only updates that change Cargo.toml; refresh the lockfile in source mode. Remove together with the moenarch-semantic-core rule once it is published.",
-      "matchManagers": [
-        "cargo"
-      ],
-      "rangeStrategy": "replace"
-    }
-  ]
+  "extends": ["github>moritzbrantner/coding-agent-conventions"],
+  "cargo": {
+    "description": "moenarch-semantic-core is not published to crates.io yet; the workspace only resolves through source-mode activation, so Renovate cannot regenerate Cargo.lock for any Cargo update or lock file maintenance (#94, #105, #115). Disabling only that package did not help: every cargo update resolves the whole workspace. Remove once a normal release publishes it (waits on the text-core 0.2 release, nlp-stack#224; owner decision 2026-12-01).",
+    "enabled": false
+  }
 }
