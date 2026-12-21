@@ -40,7 +40,7 @@ data-inversion-core = { package = "moenarch-data-inversion-core", version = "0.2
 math-geometry-2d = { package = "moenarch-math-geometry-2d", version = "0.2" }
 math-linear = { package = "moenarch-math-linear", version = "0.2" }
 media-core = { package = "moenarch-media-core", version = "0.2" }
-model-runtime = { package = "moenarch-model-runtime", version = "0.1" }
+model-runtime = { package = "moenarch-model-runtime", version = "0.2" }
 numbers-core = { package = "moenarch-numbers-core", version = "0.2" }
 runtime-core = { package = "moenarch-runtime-core", version = "0.2" }
 runtime-onnx = { package = "moenarch-runtime-onnx", version = "0.1" }
