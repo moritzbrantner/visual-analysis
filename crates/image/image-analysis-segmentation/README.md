@@ -4,16 +4,53 @@ Image segmentation primitives and SAM model defaults for `moritzbrantner-video-a
 
 ## Feature flags
 
-- No optional feature flags today.
+- `onnx`: runs the native SAM backend through ONNX Runtime (`runtime-onnx`).
+  Without it, `SamOnnxSegmenter::from_bundle` validates the bundle but returns
+  an "unavailable" error on execution.
+- `external-tests`: enables `onnx` for the opt-in native acceptance test.
 
 ## Runtime Surface
 
-- Workflow operations: `image.segmentation.maskSummary` summarizes raw or
-  rectangle-built masks.
+- Workflow operations: `image.segmentation.segment` runs native SAM with
+  foreground/background point prompts on an image payload or `imagePath`;
+  `image.segmentation.maskSummary` summarizes raw or rectangle-built masks.
 - Debug operations: `image.segmentation.model`, `image.segmentation.models`,
   `image.segmentation.promptSummary`, and `describe` inspect model metadata,
   prompt controls, and package metadata.
-- The surface does not download models or run SAM.
+- Only `image.segmentation.segment` touches model files. It downloads only
+  when `autoDownload` is `true`, and it is native-only (not WASM).
+
+## Native SAM (`SamOnnxSegmenter`)
+
+The native backend runs the Transformers.js ONNX export of
+`Xenova/slimsam-77-uniform` pinned at revision
+`5850ab45f587c112167512ffef949107115e26a0`. That is the same model and revision
+as the browser adapter in `site/vision-models.js`, and the bundle files are
+explicit (`onnx/vision_encoder.onnx`, `onnx/prompt_encoder_mask_decoder.onnx`,
+`config.json` and `preprocessor_config.json`).
+
+- Pre- and post-processing follow the `SamProcessor` defaults: the longest edge
+  is resized to 1024, the image is normalized and padded bottom/right, and mask
+  logits are upsampled, cropped and resized back to the source image. Masks are
+  then thresholded at zero, so returned masks always have the source dimensions.
+- Point prompts are cumulative. Interactive callers resend every accumulated
+  point, as the browser adapter does.
+- With `multimask_output` disabled, the backend keeps the best predicted-IoU
+  candidate, which is what the browser adapter shows. With it enabled, it
+  returns every non-empty candidate in descending score order.
+- Box prompts and automatic mask generation are rejected: the pinned decoder
+  export has no box input.
+- Semantics match the browser adapter. Numerical parity with it is not
+  claimed.
+
+Acceptance (requires ONNX Runtime via `ORT_DYLIB_PATH`; it downloads about
+40 MB once into `.model-runtime`):
+
+```bash
+bash scripts/setup_visual_acceptance_fixtures.sh
+cargo test -p moenarch-image-analysis-segmentation --features external-tests \
+  --test external_onnx_smoke -- --ignored
+```
 
 ## Backend execution contract
 
@@ -25,9 +62,10 @@ with explicit point/box prompts, returned masks must match the source image and
 their declared bounds, `min_mask_pixels` is enforced centrally, and a backend
 must not return multiple accepted masks when `multimask_output` is disabled.
 
-This does not add a built-in native SAM runtime. Model loading, inference, and
-runtime-specific policy remain backend concerns; the existing SAM model catalog
-continues to describe presets without downloading or executing them.
+Model loading, inference and runtime-specific policy stay backend concerns.
+`SamOnnxSegmenter` is the built-in native backend. The `facebook/sam-vit-*`
+presets in the model catalog are still spec-only: they are described, never
+downloaded or executed.
 
 ## Example
 

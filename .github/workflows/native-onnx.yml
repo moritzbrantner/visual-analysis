@@ -12,6 +12,9 @@ on:
       - "crates/image/image-analysis-embeddings/**"
       - "crates/image/image-analysis-embeddings-cli/**"
       - "crates/image/image-analysis-embeddings-server/**"
+      - "crates/image/image-analysis-segmentation/**"
+      - "crates/image/image-analysis-segmentation-cli/**"
+      - "crates/image/image-analysis-segmentation-server/**"
       - "tests/fixtures/ocr/**"
       - "scripts/setup_visual_acceptance_fixtures.sh"
       - ".coding-tooling.source-deps.json"
@@ -32,6 +35,9 @@ on:
       - "crates/image/image-analysis-embeddings/**"
       - "crates/image/image-analysis-embeddings-cli/**"
       - "crates/image/image-analysis-embeddings-server/**"
+      - "crates/image/image-analysis-segmentation/**"
+      - "crates/image/image-analysis-segmentation-cli/**"
+      - "crates/image/image-analysis-segmentation-server/**"
       - "tests/fixtures/ocr/**"
       - "scripts/setup_visual_acceptance_fixtures.sh"
       - ".coding-tooling.source-deps.json"
@@ -77,7 +83,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .model-runtime
-          key: ${{ runner.os }}-visual-native-onnx-models-v1
+          key: ${{ runner.os }}-visual-native-onnx-models-v2
 
       - name: Verify repository Rust toolchain
         run: rustc --version && cargo --version
@@ -131,6 +137,13 @@ jobs:
           --features external-tests
           --test external_onnx_smoke
           standard_face_detection_and_sface_embedding_align
+          -- --ignored --nocapture
+
+      - name: Verify native SAM point segmentation through standard surface
+        run: >-
+          cargo test --locked -p moenarch-image-analysis-segmentation
+          --features external-tests
+          --test external_onnx_smoke
           -- --ignored --nocapture
 
       - name: Deactivate pinned source dependencies
