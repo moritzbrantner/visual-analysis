@@ -1,11 +1,23 @@
 #![doc = include_str!("../README.md")]
 
+pub mod onnx_sam;
 pub mod surface;
 use std::collections::BTreeMap;
 
 use image_analysis_core::{ImagePixelFormat, ImageView, OwnedImage};
 use model_runtime::{HuggingFaceModelSpec, ModelTask};
 use video_analysis_core::{BoundingBox, DetectError, Result};
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use onnx_sam::validate_sam_onnx_bundle;
+#[cfg(feature = "onnx")]
+pub use onnx_sam::SamOnnxSessions;
+pub use onnx_sam::{
+    sam_image_tensor, sam_point_prompt, sam_reshaped_size, sam_segments_from_decoder_output,
+    slimsam_onnx_model_spec, SamDecoderOutput, SamImageEmbeddings, SamImageTensor,
+    SamOnnxBundleInfo, SamOnnxRunner, SamOnnxSegmenter, SamPointPrompt, UnavailableSamOnnxRunner,
+    SLIMSAM_ONNX_MODEL_ID, SLIMSAM_ONNX_REVISION,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 /// Variants describing SAM image preset.
@@ -555,7 +567,8 @@ mod tests {
         )
         .min_mask_pixels(2);
 
-        let segments = segment_image_with_backend(&mut backend, &image.as_view(), &request).unwrap();
+        let segments =
+            segment_image_with_backend(&mut backend, &image.as_view(), &request).unwrap();
         assert_eq!(segments.len(), 1);
         assert_eq!(segments[0].mask.active_pixels(), 4);
         assert_eq!(segments[0].region, BoundingBox::new(1, 1, 2, 2).unwrap());
@@ -585,18 +598,16 @@ mod tests {
         );
         let error =
             segment_image_with_backend(&mut backend, &image.as_view(), &request).unwrap_err();
-        assert!(error.to_string().contains("must fit inside image dimensions 4x4"));
+        assert!(error
+            .to_string()
+            .contains("must fit inside image dimensions 4x4"));
     }
 
     #[test]
     fn segmentation_execution_rejects_backend_masks_with_wrong_dimensions() {
         let image = test_image(4, 4);
         let mut backend = StubSegmentationBackend {
-            segments: vec![rect_segment(
-                3,
-                3,
-                BoundingBox::new(0, 0, 2, 2).unwrap(),
-            )],
+            segments: vec![rect_segment(3, 3, BoundingBox::new(0, 0, 2, 2).unwrap())],
         };
         let request = ImageSegmentationRequest::new(
             ImageSegmentationPrompt::new().point(SegmentationPoint::foreground(1, 1)),
@@ -655,9 +666,7 @@ mod tests {
         );
         let error =
             segment_image_with_backend(&mut backend, &image.as_view(), &request).unwrap_err();
-        assert!(error
-            .to_string()
-            .contains("multimask_output is false"));
+        assert!(error.to_string().contains("multimask_output is false"));
     }
 
     #[test]

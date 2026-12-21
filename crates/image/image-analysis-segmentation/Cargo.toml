@@ -20,5 +20,12 @@ runtime-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 image-analysis-core.workspace = true
+image-analysis-io.workspace = true
 model-runtime.workspace = true
+runtime-onnx.workspace = true
 video-analysis-core.workspace = true
+
+[features]
+default = []
+onnx = ["runtime-onnx/onnxruntime"]
+external-tests = ["onnx"]
