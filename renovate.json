@@ -1,12 +1,25 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>moritzbrantner/coding-agent-conventions"],
+  "extends": [
+    "github>moritzbrantner/coding-agent-conventions"
+  ],
   "packageRules": [
     {
       "description": "moenarch-semantic-core is not published to crates.io yet; it only resolves through source-mode activation, so Renovate cannot update it or lock against it. Remove this rule once a normal release publishes it (owner decision 2026-12-01).",
-      "matchManagers": ["cargo"],
-      "matchPackageNames": ["moenarch-semantic-core"],
+      "matchManagers": [
+        "cargo"
+      ],
+      "matchPackageNames": [
+        "moenarch-semantic-core"
+      ],
       "enabled": false
+    },
+    {
+      "description": "Renovate cannot regenerate Cargo.lock here while moenarch-semantic-core is unpublished (cargo: no matching package named moenarch-semantic-core). In-range Cargo updates only change Cargo.lock, so each one ended as an empty commit ('Detected empty commit - aborting git push'). 'replace' proposes only updates that change Cargo.toml; refresh the lockfile in source mode. Remove together with the moenarch-semantic-core rule once it is published.",
+      "matchManagers": [
+        "cargo"
+      ],
+      "rangeStrategy": "replace"
     }
   ]
 }
