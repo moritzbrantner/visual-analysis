@@ -75,7 +75,7 @@ jobs:
         uses: moritzbrantner/reusable-workflows/.github/actions/install-verified-wasm-cli@f17cd13868ab7d956b9e8a9afae926a84b368d0d
         with:
           tool: wasm-pack
-          version: "0.14.0"
+          version: "0.15.2"
       # #69: the deployed artifact is built from a clean clone of this commit
       # that fetches only the declared source pins (scripts/bootstrap-source-deps.sh).
       - name: Build Visual Inspector from a clean checkout
