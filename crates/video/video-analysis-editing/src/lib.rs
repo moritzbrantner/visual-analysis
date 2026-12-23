@@ -236,28 +236,63 @@ pub fn box_blur_frame(frame: &VideoFrame<'_>, radius: u32) -> Result<OwnedVideoF
     if radius == 0 {
         return Ok(compact_frame(frame));
     }
+    // Running sums: `columns` holds each column's sum over the window rows and `window` the
+    // sum over the window columns, so the cost per pixel does not depend on the radius.
+    // `map_pixels` visits pixels row by row, left to right.
+    let mut columns = vec![[0_u64; 3]; frame.width as usize];
+    let mut window = [0_u64; 3];
     map_pixels(frame, |x, y| {
         let x0 = x.saturating_sub(radius);
         let y0 = y.saturating_sub(radius);
-        let x1 = (x + radius).min(frame.width - 1);
-        let y1 = (y + radius).min(frame.height - 1);
-        let mut sum = [0u32; 3];
-        let mut count = 0u32;
-        for sample_y in y0..=y1 {
-            for sample_x in x0..=x1 {
-                let pixel = frame.pixel_rgb(sample_x, sample_y);
-                sum[0] += pixel[0] as u32;
-                sum[1] += pixel[1] as u32;
-                sum[2] += pixel[2] as u32;
-                count += 1;
+        let x1 = x.saturating_add(radius).min(frame.width - 1);
+        let y1 = y.saturating_add(radius).min(frame.height - 1);
+        if x == 0 {
+            let first_entering = if y == 0 { 0 } else { y.saturating_add(radius) };
+            let entering = first_entering..=y1;
+            for (column, sums) in (0..frame.width).zip(&mut columns) {
+                for row in entering.clone() {
+                    add_rgb(sums, frame.pixel_rgb(column, row));
+                }
+                if y > radius {
+                    subtract_rgb(sums, frame.pixel_rgb(column, y0 - 1));
+                }
+            }
+            window = [0; 3];
+            for sums in &columns[..=x1 as usize] {
+                add_sums(&mut window, sums);
+            }
+        } else {
+            if frame.width - x > radius {
+                add_sums(&mut window, &columns[x1 as usize]);
+            }
+            if x > radius {
+                let leaving = &columns[x0 as usize - 1];
+                for channel in 0..3 {
+                    window[channel] -= leaving[channel];
+                }
             }
         }
-        [
-            (sum[0] / count) as u8,
-            (sum[1] / count) as u8,
-            (sum[2] / count) as u8,
-        ]
+        let count = u64::from(x1 - x0 + 1) * u64::from(y1 - y0 + 1);
+        window.map(|sum| (sum / count) as u8)
     })
+}
+
+fn add_rgb(sums: &mut [u64; 3], rgb: [u8; 3]) {
+    for channel in 0..3 {
+        sums[channel] += u64::from(rgb[channel]);
+    }
+}
+
+fn subtract_rgb(sums: &mut [u64; 3], rgb: [u8; 3]) {
+    for channel in 0..3 {
+        sums[channel] -= u64::from(rgb[channel]);
+    }
+}
+
+fn add_sums(total: &mut [u64; 3], sums: &[u64; 3]) {
+    for channel in 0..3 {
+        total[channel] += sums[channel];
+    }
 }
 
 /// Returns grayscale frame.
@@ -891,6 +926,46 @@ mod tests {
         let blurred = box_blur_frame(&frame().as_frame(), 1).unwrap();
 
         assert_eq!(&blurred.data[0..3], &[76, 81, 22]);
+    }
+
+    #[test]
+    fn blur_matches_the_plain_window_average() {
+        let (width, height, stride) = (13_u32, 9_u32, 13 * 3 + 5);
+        let data = (0..stride * height as usize)
+            .map(|index| (index * 37 % 251) as u8)
+            .collect::<Vec<_>>();
+        let source = VideoFrame::packed(
+            frame().position,
+            width,
+            height,
+            PixelFormat::Bgr24,
+            &data,
+            stride,
+        )
+        .unwrap();
+        for radius in [1, 2, 5, 12, 40, u32::MAX] {
+            let blurred = box_blur_frame(&source, radius).unwrap();
+            for y in 0..height {
+                for x in 0..width {
+                    let columns = x.saturating_sub(radius)..=x.saturating_add(radius);
+                    let rows = y.saturating_sub(radius)..=y.saturating_add(radius);
+                    let window = (0..height)
+                        .flat_map(|y| (0..width).map(move |x| (x, y)))
+                        .filter(|(x, y)| columns.contains(x) && rows.contains(y))
+                        .map(|(x, y)| source.pixel_rgb(x, y))
+                        .collect::<Vec<_>>();
+                    let mean = [0, 1, 2].map(|channel| {
+                        let sum: usize = window.iter().map(|rgb| rgb[channel] as usize).sum();
+                        (sum / window.len()) as u8
+                    });
+                    assert_eq!(
+                        blurred.as_frame().pixel_rgb(x, y),
+                        mean,
+                        "radius {radius} at {x},{y}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
