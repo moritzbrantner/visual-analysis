@@ -198,9 +198,9 @@ pub struct VideoMetadata {
     pub path: Option<PathBuf>,
     /// The mode value.
     pub mode: SourceMode,
-    /// Width in pixels.
+    /// Display width in pixels, after the stream's rotation metadata is applied.
     pub width: u32,
-    /// Height in pixels.
+    /// Display height in pixels, after the stream's rotation metadata is applied.
     pub height: u32,
     /// The frame rate value.
     pub frame_rate: Rational64,
@@ -1302,9 +1302,9 @@ fn probe_input_with_mode(
         .arg("-select_streams")
         .arg("v:0")
         .arg("-show_entries")
-        .arg("stream=width,height,avg_frame_rate,duration")
+        .arg("stream=width,height,avg_frame_rate,duration:stream_side_data=rotation")
         .arg("-of")
-        .arg("default=noprint_wrappers=1:nokey=1")
+        .arg("default=noprint_wrappers=1")
         .arg(input)
         .output()
         .map_err(|err| FfmpegError::ProbeFailed {
@@ -1318,11 +1318,23 @@ fn probe_input_with_mode(
         });
     }
     let text = String::from_utf8_lossy(&output.stdout);
-    let mut lines = text.lines();
-    let width = parse_u32(lines.next(), "width")?;
-    let height = parse_u32(lines.next(), "height")?;
-    let frame_rate = parse_rate(lines.next().unwrap_or_default())?;
-    let duration_seconds = lines.next().and_then(|value| value.parse::<f64>().ok());
+    let field = |name: &str| {
+        text.lines()
+            .filter_map(|line| line.split_once('='))
+            .find_map(|(key, value)| (key == name).then_some(value))
+    };
+    let mut width = parse_u32(field("width"), "width")?;
+    let mut height = parse_u32(field("height"), "height")?;
+    let frame_rate = parse_rate(field("avg_frame_rate").unwrap_or_default())?;
+    let duration_seconds = field("duration").and_then(|value| value.parse::<f64>().ok());
+    // FFmpeg rotates decoded frames upright, so a quarter-turn display matrix swaps the
+    // stored dimensions that FFprobe reports.
+    let quarter_turn = field("rotation")
+        .and_then(|value| value.parse::<f64>().ok())
+        .is_some_and(|degrees| (degrees.rem_euclid(180.0) - 90.0).abs() < 1.0);
+    if quarter_turn {
+        std::mem::swap(&mut width, &mut height);
+    }
     Ok(VideoMetadata {
         input: input.to_string(),
         path,
@@ -2068,6 +2080,63 @@ mod tests {
             count >= 4,
             "expected at least 4 decoded frames, got {count}"
         );
+    }
+
+    #[test]
+    #[cfg(feature = "ffmpeg-tests")]
+    fn rotated_video_decodes_upright_with_display_dimensions() {
+        use video_analysis_core::VideoSource;
+
+        if !(is_ffmpeg_available() && is_ffprobe_available()) {
+            eprintln!("skipping FFmpeg test because ffmpeg/ffprobe is unavailable");
+            return;
+        }
+        // Stored 64x32, left half black and right half white, then tagged the way phones
+        // tag portrait recordings: the pixels stay landscape and players rotate them.
+        let dir = tempfile::tempdir().unwrap();
+        let stored = dir.path().join("stored.mp4");
+        let rotated = dir.path().join("rotated.mp4");
+        let status = Command::new("ffmpeg")
+            .args(["-y", "-v", "error", "-f", "lavfi", "-i"])
+            .arg("color=c=black:s=64x32:d=0.3:r=10")
+            .args(["-vf", "drawbox=x=32:y=0:w=32:h=32:color=white:t=fill"])
+            .args(["-pix_fmt", "yuv420p"])
+            .arg(&stored)
+            .status()
+            .unwrap();
+        assert!(status.success(), "cannot create test media");
+        let status = Command::new("ffmpeg")
+            .args(["-y", "-v", "error", "-display_rotation", "90", "-i"])
+            .arg(&stored)
+            .args(["-c", "copy"])
+            .arg(&rotated)
+            .status()
+            .unwrap();
+        assert!(status.success(), "cannot tag test media as rotated");
+
+        for (resize, expected) in [(None, (32, 64)), (Some(16), (16, 32))] {
+            let mut options = FfmpegSourceOptions::recorded();
+            options.resize_width = resize;
+            let mut source = FfmpegVideoSource::open_path_with_options(&rotated, options).unwrap();
+            assert_eq!(
+                (source.metadata().width, source.metadata().height),
+                (32, 64)
+            );
+            let mut count = 0;
+            while let Some(frame) = source.next_frame().unwrap() {
+                assert_eq!((frame.width, frame.height), expected);
+                let view = frame.as_frame();
+                for x in [1, frame.width - 2] {
+                    assert!(view.pixel_rgb(x, 2)[0] > 200, "white half on top");
+                    assert!(
+                        view.pixel_rgb(x, frame.height - 3)[0] < 50,
+                        "black half below"
+                    );
+                }
+                count += 1;
+            }
+            assert_eq!(count, 3);
+        }
     }
 
     #[test]
