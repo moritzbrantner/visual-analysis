@@ -19,7 +19,7 @@ Read `CONTEXT.md`, `docs/PROVENANCE.md`, `docs/OWNERSHIP.md`, `docs/SOURCE_DEVEL
 - Keep package versions stable during source work when compatibility permits; a dedicated release task owns version bumps, publication, and registry-only verification.
 - If a consumer task expands beyond the consumer plus two upstream repositories, treat that as an architecture boundary problem unless broader migration scope was explicitly assigned.
 - Treat `scenedetect-core` as the canonical owner of shared scene algorithms; keep `video-analysis-detectors::canonical` as the integration seam rather than copying scene algorithms into visual core.
-- Keep `@moritzbrantner/visual-app-ui` private and destination-owned.
+- The app packages use the shared workbench `@moritzbrantner/analysis-workbench` from `platform-packages`, pinned once in the `catalog` of the root `package.json`. Change the workbench there, not here.
 - Never publish, tag, release, remove monolith source, or merge the bootstrap without a separate exact authorization.
 - Registry-only dependency verification is release evidence; it is not required before exact source-mode implementation evidence is useful.
 

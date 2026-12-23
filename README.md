@@ -5,8 +5,8 @@ from `moritzbrantner/rust-packages`.
 
 The bootstrap freezes source commit
 `b8b29cf8db0b86ed1b133a18155adf24992f9483` and owns exactly 27 visual
-families: 108 Cargo packages and 54 source-derived Bun packages. A private,
-destination-authored `@moritzbrantner/visual-app-ui` adapter serves the 27 apps.
+families: 108 Cargo packages and 54 source-derived Bun packages. The 27 apps use
+the shared `@moritzbrantner/analysis-workbench` from `platform-packages`.
 Two library-only posture crates (`video-analysis-posture`,
 `video-analysis-posture-io`) moved in later from rust-packages
 (rust-packages#179), for 110 Cargo packages in total.

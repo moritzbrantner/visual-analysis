@@ -145,36 +145,6 @@ def generate(source: Path) -> None:
             f"migration source must contain {len(MIGRATED_LIBRARIES)} posture records, found {len(migrated_records)}"
         )
 
-    adapter_record = {
-        "automatic_publish_eligible": False,
-        "contract_owner": "visual-app-ui",
-        "current_domain": "frontend adapter",
-        "current_package_name": "@moritzbrantner/visual-app-ui",
-        "current_published_version": None,
-        "current_release_workflow": "none",
-        "ecosystem": "bun",
-        "extraction_phase": "visual",
-        "id": "bun:@moritzbrantner/visual-app-ui",
-        "intended_next_release_owner": DESTINATION_REPOSITORY,
-        "intended_package_name": "@moritzbrantner/visual-app-ui",
-        "manifest_path": "packages/visual-app-ui/package.json",
-        "migration_status": "destination-authored focused adapter; private and nonpublishing",
-        "package_kind": "private adapter",
-        "provenance": {
-            "kind": "destination-authored",
-            "source_commit": SOURCE_SHA,
-            "source_paths": [
-                "packages/video-analysis-ui/src/package-surface/**",
-                "packages/video-analysis-ui/src/shared/primitives.tsx",
-                "packages/video-analysis-ui/src/shared/utils.ts",
-            ],
-        },
-        "publication_class": "private; not publishable",
-        "source_version": "0.1.0",
-        "target_repository": "visual-analysis",
-        "temporary_boundary_violations": [],
-        "wrapped_library": None,
-    }
     ownership = {
         "schema_version": 1,
         "repository": DESTINATION_REPOSITORY,
@@ -186,10 +156,9 @@ def generate(source: Path) -> None:
             "families": len(family_names()),
             "cargo_source_packages": len(cargo_records),
             "bun_source_packages": len(bun_records),
-            "destination_authored_packages": 1,
             "migrated_library_packages": len(migrated_records),
         },
-        "packages": source_records + migrated_records + [adapter_record],
+        "packages": source_records + migrated_records,
     }
     write_json(ROOT / "docs/repository-split/package-ownership.json", ownership)
 
