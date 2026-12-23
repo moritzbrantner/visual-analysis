@@ -271,7 +271,8 @@ def main() -> None:
     parser.add_argument(
         "--source-repo",
         type=Path,
-        default=Path("/home/moenarch/moritzbrantner/rust-packages"),
+        required=True,
+        help="checkout of moritzbrantner/rust-packages that contains the source commit",
     )
     args = parser.parse_args()
     generate(args.source_repo)

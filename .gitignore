@@ -45,3 +45,4 @@ use-case-output/**/*.mp3
 
 # Generated regression and benchmark evidence
 .artifacts/
+__pycache__/
