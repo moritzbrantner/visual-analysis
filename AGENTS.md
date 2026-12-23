@@ -23,12 +23,10 @@ Read `CONTEXT.md`, `docs/PROVENANCE.md`, `docs/OWNERSHIP.md`, `docs/SOURCE_DEVEL
 - Never publish, tag, release, remove monolith source, or merge the bootstrap without a separate exact authorization.
 - Registry-only dependency verification is release evidence; it is not required before exact source-mode implementation evidence is useful.
 
-## Post-bootstrap regression maintenance
+## Verification
 
-The 2026-09-23 maintainer audit-repair request explicitly authorizes behavioral
-regression tests, benchmarks, browser checks, and integration of validated repairs.
-The structural-only rules below apply to the completed extraction bootstrap, not
-to subsequent feature or audit repairs. Preserve the structural ownership checks.
+Run the tests, lints and builds that cover the change, and preserve the
+structural ownership checks.
 
 For the video audit scope, run `bash scripts/check-audit-regressions.sh` after
 activating the declared Foundation source graph. Browser request-isolation tests
@@ -39,22 +37,14 @@ not a portable pass/fail threshold. Allocation, lifetime, output, and work-count
 assertions are blocking regression fences. The draft Harness is not promoted by
 this maintenance policy.
 
-## Bootstrap verification policy
-
-Issue #2 explicitly authorizes structural verification only. Do not run or
-claim workspace, unit, integration, consumer, WASM, clippy, docs, build,
-package, or benchmark suites for this bootstrap. Run only:
+## Structural checks
 
 ```bash
-git diff --check c5d6b02a708837cf01ee6e033faa41b0a667b38b..HEAD
 python3 scripts/check_visual_extraction.py --check  # authoritative structural and registry-coordinate audit
-cargo metadata --format-version 1 --no-deps  # registry by default; exact managed source graph when activated
 ```
 
-For focused extraction iteration, `bun run structural:prepare` checks the
-static inventory without querying the registry. It is not an authoritative
-gate and cannot make the bootstrap ready while either exact registry
-prerequisite is absent.
+`bun run structural:prepare` checks the static inventory without querying the
+registry. Use it for focused iteration; it is not an authoritative gate.
 
-The `.harness/` profile is draft and non-authoritative. Activation and any
-later behavioral gate policy require an explicit maintainer decision.
+The `.harness/` profile is draft and non-authoritative. Activating it requires
+an explicit maintainer decision.
