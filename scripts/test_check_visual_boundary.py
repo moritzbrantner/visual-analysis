@@ -167,12 +167,12 @@ class VisualBoundaryTests(unittest.TestCase):
     def test_narrowed_workspace_declarations_cannot_hide_packages(self) -> None:
         root_manifest = self.root / "package.json"
         document = json.loads(root_manifest.read_text())
-        document["workspaces"] = ["packages/visual-app-ui"]
+        document["workspaces"] = ["packages/video-analysis-core-app"]
         root_manifest.write_text(json.dumps(document))
         path = sorted(
             manifest
             for manifest in (self.root / "packages").glob("*/package.json")
-            if manifest.parent.name != "visual-app-ui"
+            if manifest.parent.name != "video-analysis-core-app"
         )[0]
         package = json.loads(path.read_text())
         package.setdefault("dependencies", {})["scenedetect-cli"] = "0.1.0"

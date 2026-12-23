@@ -12,7 +12,7 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "@moritzbrantner/visual-app-ui": "workspace:*",
+    "@moritzbrantner/analysis-workbench": "catalog:",
     "@moritzbrantner/image-analysis-ocr-wasm": "workspace:*",
     "@vitejs/plugin-react": "^6.0.0",
     "react": "^19.2.5",

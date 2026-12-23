@@ -18,20 +18,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "jsx": "react-jsx",
-    "baseUrl": ".",
-    "paths": {
-      "@moritzbrantner/visual-app-ui": [
-        "../visual-app-ui/src/index.ts"
-      ],
-      "@moritzbrantner/visual-app-ui/tailwind-content": [
-        "../visual-app-ui/src/tailwind-content.ts"
-      ],
-      "@moritzbrantner/visual-app-ui/*": [
-        "../visual-app-ui/src/*/index.tsx"
-      ]
-    },
-    "ignoreDeprecations": "6.0"
+    "jsx": "react-jsx"
   },
   "include": [
     "src"

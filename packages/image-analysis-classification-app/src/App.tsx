@@ -1,4 +1,4 @@
-import { PackageSurfaceWorkbench, type PackageAppConfig } from "@moritzbrantner/visual-app-ui/package-surface";
+import { PackageSurfaceWorkbench, type PackageAppConfig } from "@moritzbrantner/analysis-workbench";
 import * as wasm from "@moritzbrantner/image-analysis-classification-wasm";
 
 const packageAppConfig: PackageAppConfig = {

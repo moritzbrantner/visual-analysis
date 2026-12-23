@@ -3,7 +3,6 @@
   "inventory": {
     "bun_source_packages": 54,
     "cargo_source_packages": 108,
-    "destination_authored_packages": 1,
     "families": 27,
     "migrated_library_packages": 2
   },
@@ -3490,36 +3489,6 @@
         "source_commit": "81a327cddc88c1584368fbfc1e16357ecb88f179"
       },
       "publication_class": "crates.io",
-      "source_version": "0.1.0",
-      "target_repository": "visual-analysis",
-      "temporary_boundary_violations": [],
-      "wrapped_library": null
-    },
-    {
-      "automatic_publish_eligible": false,
-      "contract_owner": "visual-app-ui",
-      "current_domain": "frontend adapter",
-      "current_package_name": "@moritzbrantner/visual-app-ui",
-      "current_published_version": null,
-      "current_release_workflow": "none",
-      "ecosystem": "bun",
-      "extraction_phase": "visual",
-      "id": "bun:@moritzbrantner/visual-app-ui",
-      "intended_next_release_owner": "moritzbrantner/visual-analysis",
-      "intended_package_name": "@moritzbrantner/visual-app-ui",
-      "manifest_path": "packages/visual-app-ui/package.json",
-      "migration_status": "destination-authored focused adapter; private and nonpublishing",
-      "package_kind": "private adapter",
-      "provenance": {
-        "kind": "destination-authored",
-        "source_commit": "b8b29cf8db0b86ed1b133a18155adf24992f9483",
-        "source_paths": [
-          "packages/video-analysis-ui/src/package-surface/**",
-          "packages/video-analysis-ui/src/shared/primitives.tsx",
-          "packages/video-analysis-ui/src/shared/utils.ts"
-        ]
-      },
-      "publication_class": "private; not publishable",
       "source_version": "0.1.0",
       "target_repository": "visual-analysis",
       "temporary_boundary_violations": [],

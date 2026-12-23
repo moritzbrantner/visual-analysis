@@ -54,4 +54,4 @@ external-tool execution.
 
 - `video-analysis-core`
 - `video-analysis-features`
-- `@moritzbrantner/visual-app-ui`
+- `@moritzbrantner/analysis-workbench`

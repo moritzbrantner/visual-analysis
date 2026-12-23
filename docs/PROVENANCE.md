@@ -24,8 +24,9 @@ manifests, scene adapter boundaries, and app references to the focused UI.
 - Canonical shared scene-detector implementations are not copied as active
   visual source. Visual compatibility code delegates to or names the exact
   `scenedetect-core =0.1.0` seam.
-- All 27 source-derived apps use the private destination-authored
-  `@moritzbrantner/visual-app-ui` workspace adapter.
+- All 27 source-derived apps use the shared
+  `@moritzbrantner/analysis-workbench` from `platform-packages`, pinned to one
+  distribution commit in the root `package.json`.
 
 No behavioral equivalence is asserted by this structural bootstrap.
 

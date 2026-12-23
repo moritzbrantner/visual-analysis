@@ -31,6 +31,9 @@ EXPECTED_EXTERNAL = {
     "tensor-data": ("moenarch-tensor-data", "0.2"),
     "text-core": ("moenarch-text-core", "0.1"),
 }
+# The operation workbench of the 27 apps, built in platform-packages.
+WORKBENCH = "@moritzbrantner/analysis-workbench"
+WORKBENCH_PIN = re.compile(r"github:moritzbrantner/platform-packages#[0-9a-f]{40}")
 REQUIRED_REGISTRY_PACKAGES = (
     ("moenarch-audio-contracts", "0.2.0"),
     ("scenedetect-core", "0.1.0"),
@@ -141,7 +144,6 @@ def validate() -> list[str]:
     source_bun_manifests = sorted(
         path
         for path in (ROOT / "packages").glob("*/package.json")
-        if path.parent.name != "visual-app-ui"
     )
     migrated_manifests = {
         str(path.relative_to(ROOT)) for path in cargo_manifests
@@ -200,8 +202,11 @@ def validate() -> list[str]:
     for manifest in app_manifests:
         document = load_json(manifest)
         dependencies = document.get("dependencies", {})
-        if dependencies.get("@moritzbrantner/visual-app-ui") != "workspace:*":
-            errors.append(f"{manifest.relative_to(ROOT)} does not use visual-app-ui")
+        if dependencies.get(WORKBENCH) != "catalog:":
+            errors.append(f"{manifest.relative_to(ROOT)} does not use the shared {WORKBENCH}")
+    pin = load_json(ROOT / "package.json")["workspaces"].get("catalog", {}).get(WORKBENCH, "")
+    if not WORKBENCH_PIN.fullmatch(pin):
+        errors.append(f"{WORKBENCH} must be pinned to a platform-packages commit, not {pin!r}")
     stale_ui = []
     stale_ui_roots = (ROOT / "crates", ROOT / "docs", ROOT / "packages")
     for search_root in stale_ui_roots:
@@ -237,7 +242,6 @@ def validate() -> list[str]:
         "families": 27,
         "cargo_source_packages": 108,
         "bun_source_packages": 54,
-        "destination_authored_packages": 1,
         "migrated_library_packages": len(MIGRATED_LIBRARY_MANIFESTS),
     }
     if inventory != expected_inventory:

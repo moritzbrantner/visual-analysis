@@ -25,7 +25,6 @@ packages/*/playwright-report/
 packages/*/test-results/
 packages/*-app/dist/
 packages/video-analysis-ui/dist/
-packages/visual-app-ui/dist/
 packages/*-wasm/pkg/
 packages/video-analysis-web/dist/
 prototypes/web/*/.vite/

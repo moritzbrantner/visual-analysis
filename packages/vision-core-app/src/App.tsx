@@ -1,7 +1,7 @@
 import {
   PackageSurfaceWorkbench,
   type PackageAppConfig,
-} from "@moritzbrantner/visual-app-ui/package-surface";
+} from "@moritzbrantner/analysis-workbench";
 import * as wasm from "@moritzbrantner/vision-core-wasm";
 
 const packageAppConfig: PackageAppConfig = {
