@@ -593,31 +593,22 @@ pub fn plan_mask_tracks(request: &VideoTrackPlanRequest) -> Result<VideoTrackPla
 
     let mut tracks = Vec::<InternalTrack>::new();
     let mut associations = Vec::with_capacity(indexed.len());
-    let mut used_tracks_by_frame = BTreeMap::<u64, BTreeSet<usize>>::new();
+    // Tracks claimed by the masks of the current frame, best overlap first.
+    let mut claims = BTreeMap::<usize, (usize, f32)>::new();
 
-    for mask in indexed {
-        let used_tracks = used_tracks_by_frame.entry(mask.frame_index).or_default();
-        let mut best_track = None;
-        let mut best_iou = 0.0_f32;
-        for (track_index, track) in tracks.iter().enumerate() {
-            if used_tracks.contains(&track_index) {
-                continue;
-            }
-            if track.last_frame_index >= mask.frame_index {
-                continue;
-            }
-            let iou = mask_iou(track.last_mask, mask.mask);
-            if iou > best_iou {
-                best_iou = iou;
-                best_track = Some(track_index);
-            }
+    for (position, mask) in indexed.iter().enumerate() {
+        if position == 0 || indexed[position - 1].frame_index != mask.frame_index {
+            let frame_masks = indexed[position..]
+                .iter()
+                .take_while(|other| other.frame_index == mask.frame_index);
+            claims = claim_tracks(&tracks, frame_masks, threshold);
         }
 
-        if let Some(track_index) = best_track.filter(|_| best_iou >= threshold) {
+        if let Some(&(track_index, best_iou)) = claims.get(&mask.input_index) {
             let track = &mut tracks[track_index];
             let track_id = track.track_id.clone();
-            track.last_frame_index = mask.frame_index;
             track.last_mask = mask.mask;
+            track.last_bounding_box = mask.bounding_box;
             if track.object_id.is_none() {
                 track.object_id = mask.object_id.clone();
             }
@@ -628,7 +619,6 @@ pub fn plan_mask_tracks(request: &VideoTrackPlanRequest) -> Result<VideoTrackPla
                 bounding_box: mask.bounding_box,
                 iou_with_previous: Some(best_iou),
             });
-            used_tracks.insert(track_index);
             associations.push(MaskAssociation {
                 track_id,
                 mask_index: mask.input_index,
@@ -641,12 +631,11 @@ pub fn plan_mask_tracks(request: &VideoTrackPlanRequest) -> Result<VideoTrackPla
                 .object_id
                 .clone()
                 .unwrap_or_else(|| format!("track-{}", tracks.len() + 1));
-            let track_index = tracks.len();
             tracks.push(InternalTrack {
                 track_id: track_id.clone(),
                 object_id: mask.object_id.clone(),
-                last_frame_index: mask.frame_index,
                 last_mask: mask.mask,
+                last_bounding_box: mask.bounding_box,
                 observations: vec![TrackObservation {
                     frame_index: mask.frame_index,
                     mask_index: mask.input_index,
@@ -655,7 +644,6 @@ pub fn plan_mask_tracks(request: &VideoTrackPlanRequest) -> Result<VideoTrackPla
                     iou_with_previous: None,
                 }],
             });
-            used_tracks.insert(track_index);
             associations.push(MaskAssociation {
                 track_id,
                 mask_index: mask.input_index,
@@ -697,9 +685,51 @@ struct IndexedMask<'a> {
 struct InternalTrack<'a> {
     track_id: String,
     object_id: Option<String>,
-    last_frame_index: u64,
     last_mask: &'a BinaryMask,
+    last_bounding_box: BoundingBox,
     observations: Vec<TrackObservation>,
+}
+
+/// Matches the masks of one frame to existing tracks, best overlap first, so the result does
+/// not depend on mask order. Returns the track index and IoU per matched input mask.
+fn claim_tracks<'a>(
+    tracks: &[InternalTrack<'_>],
+    masks: impl Iterator<Item = &'a IndexedMask<'a>>,
+    threshold: f32,
+) -> BTreeMap<usize, (usize, f32)> {
+    let mut overlaps = Vec::new();
+    for mask in masks {
+        for (track_index, track) in tracks.iter().enumerate() {
+            let different_objects = matches!(
+                (&track.object_id, &mask.object_id),
+                (Some(track), Some(mask)) if track != mask
+            );
+            if different_objects
+                || bounding_box_iou(track.last_bounding_box, mask.bounding_box) == 0.0
+            {
+                continue;
+            }
+            let iou = mask_iou(track.last_mask, mask.mask);
+            if iou > 0.0 && iou >= threshold {
+                overlaps.push((iou, mask.input_index, track_index));
+            }
+        }
+    }
+    overlaps.sort_by(|left, right| {
+        right
+            .0
+            .total_cmp(&left.0)
+            .then_with(|| (left.1, left.2).cmp(&(right.1, right.2)))
+    });
+
+    let mut claims = BTreeMap::new();
+    let mut used_tracks = BTreeSet::new();
+    for (iou, mask_index, track_index) in overlaps {
+        if !claims.contains_key(&mask_index) && used_tracks.insert(track_index) {
+            claims.insert(mask_index, (track_index, iou));
+        }
+    }
+    claims
 }
 
 /// Computes binary-mask IoU, falling back to bounding-box IoU for different dimensions.
@@ -971,6 +1001,36 @@ mod tests {
         assert_eq!(plan.boxes[0].y_max, 7);
         assert_eq!(plan.min_mask_pixels, 4);
         assert_eq!(plan.prompt_modes, vec!["points", "boxes"]);
+    }
+
+    fn rect_mask(frame: u64, x: u32) -> VideoMaskObservation {
+        VideoMaskObservation::new(
+            frame,
+            BinaryMask::filled_rect(32, 8, BoundingBox::new(x, 0, 12, 8).unwrap()).unwrap(),
+        )
+    }
+
+    #[test]
+    fn track_plan_gives_a_track_to_its_best_overlap_not_the_first_mask() {
+        // Mask 1 overlaps the track at IoU 0.6, mask 2 is the unmoved object.
+        let masks = vec![rect_mask(0, 0), rect_mask(1, 3), rect_mask(1, 0)];
+        let plan = plan_mask_tracks(&VideoTrackPlanRequest::new(masks)).unwrap();
+
+        assert!(plan.associations[1].new_track);
+        assert_eq!(plan.associations[2].track_id, plan.associations[0].track_id);
+        assert_eq!(plan.associations[2].iou, Some(1.0));
+    }
+
+    #[test]
+    fn track_plan_keeps_masks_with_different_object_ids_apart() {
+        let masks = vec![
+            rect_mask(0, 0).object_id("ada"),
+            rect_mask(1, 1).object_id("bob"),
+        ];
+        let plan = plan_mask_tracks(&VideoTrackPlanRequest::new(masks)).unwrap();
+
+        assert_eq!(plan.track_count, 2);
+        assert_eq!(plan.associations[1].track_id, "bob");
     }
 
     #[test]

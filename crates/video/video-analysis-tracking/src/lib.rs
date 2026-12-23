@@ -382,34 +382,34 @@ impl IouTracker {
             }
         }
 
+        // Best overlaps claim their track first, so a track id does not depend on the order
+        // in which the detector lists its detections.
+        let mut overlaps = Vec::new();
         for (index, detection) in detections.iter().enumerate() {
             if assignments[index].is_some() {
                 continue;
             }
-            let mut best = None;
-            for track_id in &active_ids {
-                if used_tracks.contains(track_id) {
-                    continue;
-                }
-                let Some(track) = self.tracks.get(track_id) else {
-                    continue;
-                };
-                if !compatible(track, detection) {
+            for (track_index, track) in self.tracks.values().enumerate() {
+                if used_tracks.contains(&track.id) || !compatible(track, detection) {
                     continue;
                 }
                 let iou = bbox_iou(track.region, detection.region);
-                if iou >= self.options.min_iou
-                    && best
-                        .as_ref()
-                        .map(|(_, best_iou)| iou > *best_iou)
-                        .unwrap_or(true)
-                {
-                    best = Some((track_id.clone(), iou));
+                if iou >= self.options.min_iou {
+                    overlaps.push((iou, index, track_index));
                 }
             }
-            if let Some((track_id, _)) = best {
+        }
+        overlaps.sort_by(|left, right| {
+            right
+                .0
+                .total_cmp(&left.0)
+                .then_with(|| (left.1, left.2).cmp(&(right.1, right.2)))
+        });
+        for (_, index, track_index) in overlaps {
+            let track_id = &active_ids[track_index];
+            if assignments[index].is_none() && !used_tracks.contains(track_id) {
                 assignments[index] = Some(track_id.clone());
-                used_tracks.insert(track_id);
+                used_tracks.insert(track_id.clone());
             }
         }
 
@@ -812,6 +812,26 @@ mod tests {
 
         assert_eq!(first[0].id, second[0].id);
         assert_eq!(second[0].age_frames, 2);
+    }
+
+    #[test]
+    fn track_ids_do_not_depend_on_detection_order() {
+        // A second person steps in, overlapping the tracked one, and is detected first.
+        let tracked = BoundingBox::new(10, 10, 20, 20).unwrap();
+        let newcomer = BoundingBox::new(18, 10, 20, 20).unwrap();
+        for detections in [[newcomer, tracked], [tracked, newcomer]] {
+            let mut tracker = IouTracker::new(TrackingOptions::default()).unwrap();
+            let first = tracker
+                .update(position(0), [TrackedDetection::new(tracked)])
+                .unwrap();
+            let second = tracker
+                .update(position(1), detections.map(TrackedDetection::new))
+                .unwrap();
+
+            let same = second.iter().find(|track| track.region == tracked).unwrap();
+            assert_eq!(same.id, first[0].id);
+            assert_eq!(same.age_frames, 2);
+        }
     }
 
     #[test]
