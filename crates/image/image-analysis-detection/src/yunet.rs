@@ -134,9 +134,13 @@ fn decode_yunet_2023_tensors(
             // whose coordinate heuristic would misread near-origin pixel values.
             let bounds = bounds.map(|value| value.clamp(0.0, 1.0));
             let landmarks = landmarks.map(|value| value.clamp(0.0, 1.0));
-            if let Some(detection) =
-                face_detection_from_xyxy(bounds, score, &landmarks, options, original_size)?
-            {
+            if let Some(detection) = face_detection_from_xyxy(
+                bounds,
+                score,
+                &landmarks,
+                options,
+                original_size,
+            )? {
                 detections.push(detection);
             }
         }

@@ -53,6 +53,7 @@ fn onnx_image_embedding_returns_finite_normalized_vector() {
     assert!((norm - 1.0).abs() < 0.01);
 }
 
+
 #[test]
 #[ignore = "downloads/uses local YuNet and SFace ONNX bundles and requires ONNX Runtime"]
 fn standard_face_detection_and_sface_embedding_align() {

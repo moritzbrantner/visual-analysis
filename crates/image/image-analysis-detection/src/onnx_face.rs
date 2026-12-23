@@ -138,8 +138,8 @@ impl OnnxFaceDetector<runtime_onnx::OnnxSession> {
         use runtime_onnx::OnnxRunner;
 
         let info = validate_onnx_face_detection_bundle(&bundle)?;
-        let runner =
-            runtime_onnx::OnnxSession::from_file(info.model_path).map_err(runtime_onnx_error)?;
+        let runner = runtime_onnx::OnnxSession::from_file(info.model_path)
+            .map_err(runtime_onnx_error)?;
         let mut options = face_detection_options_from_bundle(&bundle)?;
         let metadata = runner.metadata().map_err(runtime_onnx_error)?;
         let input = metadata.inputs.first().ok_or_else(|| {

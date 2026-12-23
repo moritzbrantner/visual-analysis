@@ -289,10 +289,12 @@ fn detect_value(request: DetectRequest) -> Result<serde_json::Value, String> {
 
     let auto_download = request.auto_download.unwrap_or(false);
     let spec = ModelPreset::XenovaDetrResnet50Onnx.spec();
-    let (bundle, bundle_path) =
-        resolve_bundle(&spec, auto_download, request.model_root.as_deref())?;
-    let mut detector =
-        OnnxObjectDetector::from_bundle(bundle).map_err(|error| error.to_string())?;
+    let (bundle, bundle_path) = resolve_bundle(
+        &spec,
+        auto_download,
+        request.model_root.as_deref(),
+    )?;
+    let mut detector = OnnxObjectDetector::from_bundle(bundle).map_err(|error| error.to_string())?;
     detector.score_threshold = min_score;
 
     let mut detections = if let Some(image) = request.image {
@@ -355,8 +357,11 @@ fn detect_faces_value(request: FaceDetectRequest) -> Result<serde_json::Value, S
 
     let auto_download = request.auto_download.unwrap_or(false);
     let spec = FaceDetectionPreset::OpenCvYuNet.model_spec();
-    let (bundle, bundle_path) =
-        resolve_bundle(&spec, auto_download, request.model_root.as_deref())?;
+    let (bundle, bundle_path) = resolve_bundle(
+        &spec,
+        auto_download,
+        request.model_root.as_deref(),
+    )?;
     let mut detector = OnnxFaceDetector::from_bundle(bundle).map_err(|error| error.to_string())?;
 
     let (mut detections, width, height) = if let Some(image) = request.image {
@@ -369,9 +374,8 @@ fn detect_faces_value(request: FaceDetectRequest) -> Result<serde_json::Value, S
         (detections, width, height)
     } else {
         let image_path = request.image_path.expect("validated imagePath");
-        let image = image_analysis_io::read_image(&image_path).map_err(|error| {
-            format!("failed to read face detection image `{image_path}`: {error}")
-        })?;
+        let image = image_analysis_io::read_image(&image_path)
+            .map_err(|error| format!("failed to read face detection image `{image_path}`: {error}"))?;
         let view = image.as_view();
         let width = view.width;
         let height = view.height;
@@ -758,10 +762,7 @@ mod tests {
         })
         .expect("models");
         assert_eq!(response.value["models"][0]["id"], DEFAULT_DETECTION_MODEL);
-        assert_eq!(
-            response.value["models"][1]["id"],
-            DEFAULT_FACE_DETECTION_MODEL
-        );
+        assert_eq!(response.value["models"][1]["id"], DEFAULT_FACE_DETECTION_MODEL);
         assert_eq!(
             response.value["models"][1]["operation"],
             "image.detection.detectFaces"

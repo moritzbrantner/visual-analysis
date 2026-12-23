@@ -314,12 +314,7 @@ mod tests {
         let jsonl = fs::read_to_string(dir.path().join("records/records.jsonl")).unwrap();
         assert!(jsonl.contains("\"timebase\""));
         assert!(!jsonl.contains("\"timebase_den\""));
-        assert_eq!(
-            read_dataset_dir(dir.path().join("records"))
-                .unwrap()
-                .records,
-            dataset.records
-        );
+        assert_eq!(read_dataset_dir(dir.path().join("records")).unwrap().records, dataset.records);
     }
 
     #[test]

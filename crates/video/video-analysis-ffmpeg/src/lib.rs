@@ -343,6 +343,7 @@ impl FfmpegSourceOptions {
         self
     }
 
+
     /// Returns runtime.
     pub fn runtime(mut self, runtime: FfmpegRuntimeOptions) -> Self {
         self.runtime = runtime;
@@ -507,7 +508,8 @@ impl FfmpegVideoSource {
                 || !options.extra_output_args.is_empty()
             {
                 return Err(DetectError::InvalidArgument(
-                    "exact frame PTS requires a recorded file and unchanged frame selection".into(),
+                    "exact frame PTS requires a recorded file and unchanged frame selection"
+                        .into(),
                 ));
             }
             let path = metadata.path.as_deref().ok_or_else(|| {
@@ -743,11 +745,9 @@ fn parse_exact_frame_times(json: &[u8]) -> std::result::Result<ExactFrameTimes, 
     let mut positions = Vec::with_capacity(frames.len());
     for (index, frame) in frames.iter().enumerate() {
         let pts = exact_pts(&frame["pts"], "frame.pts")?;
-        if pts < 0
-            || positions
-                .last()
-                .is_some_and(|position: &FramePosition| position.timestamp.pts >= pts)
-        {
+        if pts < 0 || positions.last().is_some_and(|position: &FramePosition| {
+            position.timestamp.pts >= pts
+        }) {
             return Err(FfmpegError::InvalidMetadata(
                 "exact video PTS must be non-negative and strictly increasing".into(),
             ));
@@ -771,13 +771,9 @@ fn parse_exact_frame_times(json: &[u8]) -> std::result::Result<ExactFrameTimes, 
             )
         })?;
     let last = *positions.last().unwrap();
-    let end_pts = last
-        .timestamp
-        .pts
-        .checked_add(last_duration)
-        .ok_or_else(|| {
-            FfmpegError::InvalidMetadata("last frame exclusive PTS overflows i64".into())
-        })?;
+    let end_pts = last.timestamp.pts.checked_add(last_duration).ok_or_else(|| {
+        FfmpegError::InvalidMetadata("last frame exclusive PTS overflows i64".into())
+    })?;
     let end_exclusive = FramePosition {
         frame_index: positions.len() as u64,
         timestamp: Timestamp::new(end_pts, timebase),
@@ -827,9 +823,7 @@ impl VideoFrameSource for FfmpegVideoSource {
     }
 
     fn end_exclusive_position(&self) -> Option<FramePosition> {
-        self.exact_frame_times
-            .as_ref()
-            .map(|times| times.end_exclusive)
+        self.exact_frame_times.as_ref().map(|times| times.end_exclusive)
     }
 }
 
@@ -2009,9 +2003,12 @@ mod tests {
             FfmpegSourceOptions::recorded(),
         )
         .unwrap();
-        let result =
-            video_analysis_ingest::surface::detect_content_scenes(&mut scenes_source, 27.0, 1)
-                .unwrap();
+        let result = video_analysis_ingest::surface::detect_content_scenes(
+            &mut scenes_source,
+            27.0,
+            1,
+        )
+        .unwrap();
         assert_eq!(result.frames_processed, 6);
         assert_eq!(result.scenes.last().unwrap().end, end);
     }
