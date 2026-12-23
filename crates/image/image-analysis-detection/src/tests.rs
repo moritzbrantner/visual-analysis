@@ -31,10 +31,7 @@ struct StubFaceRunner {
 }
 
 impl OnnxFaceDetectionRunner for StubFaceRunner {
-    fn run_face_detection(
-        &mut self,
-        _input: &ImageModelTensor,
-    ) -> Result<OnnxFaceDetectionOutput> {
+    fn run_face_detection(&mut self, _input: &ImageModelTensor) -> Result<OnnxFaceDetectionOutput> {
         Ok(self.output.clone())
     }
 }
@@ -276,33 +273,38 @@ fn yunet_2023_runner_decodes_scores_boxes_landmarks_and_nms() {
     // Two overlapping predictions across strides; only the higher score survives.
     output.tensors.get_mut("cls_8").unwrap().values[5] = 0.81;
     output.tensors.get_mut("obj_8").unwrap().values[5] = 1.0;
-    output.tensors.get_mut("bbox_8").unwrap().values[20..24]
-        .copy_from_slice(&[1.0, 1.0, 2.0_f32.ln(), 2.0_f32.ln()]);
+    output.tensors.get_mut("bbox_8").unwrap().values[20..24].copy_from_slice(&[
+        1.0,
+        1.0,
+        2.0_f32.ln(),
+        2.0_f32.ln(),
+    ]);
     output.tensors.get_mut("kps_8").unwrap().values[50..60]
         .copy_from_slice(&[0.125, 0.25, 1.0, 0.0, 0.5, 0.5, 0.0, 1.0, 1.0, 1.0]);
     output.tensors.get_mut("cls_16").unwrap().values[0] = 0.64;
     output.tensors.get_mut("obj_16").unwrap().values[0] = 1.0;
-    output.tensors.get_mut("bbox_16").unwrap().values[..4]
-        .copy_from_slice(&[1.0, 1.0, 0.0, 0.0]);
+    output.tensors.get_mut("bbox_16").unwrap().values[..4].copy_from_slice(&[1.0, 1.0, 0.0, 0.0]);
     // The coarsest head contributes a distinct, lower-confidence full-image box.
     output.tensors.get_mut("cls_32").unwrap().values[0] = 0.49;
     output.tensors.get_mut("obj_32").unwrap().values[0] = 1.0;
-    output.tensors.get_mut("bbox_32").unwrap().values[..4]
-        .copy_from_slice(&[0.5, 0.5, 0.0, 0.0]);
+    output.tensors.get_mut("bbox_32").unwrap().values[..4].copy_from_slice(&[0.5, 0.5, 0.0, 0.0]);
 
-    let mut detector = OnnxFaceDetector::with_options(
-        yunet_2023_options(),
-        StubFaceRunner { output },
-    )
-    .unwrap();
+    let mut detector =
+        OnnxFaceDetector::with_options(yunet_2023_options(), StubFaceRunner { output }).unwrap();
     let pixels = vec![0_u8; 64 * 96 * 3];
     let image = ImageView::packed(64, 96, ImagePixelFormat::Rgb24, &pixels).unwrap();
     let detections = detector.detect_faces(&image).unwrap();
     assert_eq!(detections.len(), 2);
     assert!((detections[0].confidence - 0.9).abs() < 0.0001);
     assert!((detections[1].confidence - 0.7).abs() < 0.0001);
-    assert_eq!(detections[0].bbox, FaceBox::new(0.25, 0.25, 0.5, 0.5).unwrap());
-    assert_eq!(detections[1].bbox, FaceBox::new(0.0, 0.0, 1.0, 1.0).unwrap());
+    assert_eq!(
+        detections[0].bbox,
+        FaceBox::new(0.25, 0.25, 0.5, 0.5).unwrap()
+    );
+    assert_eq!(
+        detections[1].bbox,
+        FaceBox::new(0.0, 0.0, 1.0, 1.0).unwrap()
+    );
     assert_eq!(
         detections[0].landmarks.as_ref().unwrap().points[0],
         [0.28125, 0.3125]
@@ -314,8 +316,7 @@ fn yunet_2023_landmarks_near_origin_are_pixels_not_normalized_coordinates() {
     let mut output = yunet_2023_output();
     output.tensors.get_mut("cls_8").unwrap().values[0] = 1.0;
     output.tensors.get_mut("obj_8").unwrap().values[0] = 1.0;
-    output.tensors.get_mut("bbox_8").unwrap().values[..4]
-        .copy_from_slice(&[0.5, 0.5, 0.0, 0.0]);
+    output.tensors.get_mut("bbox_8").unwrap().values[..4].copy_from_slice(&[0.5, 0.5, 0.0, 0.0]);
     output.tensors.get_mut("kps_8").unwrap().values[..10].fill(0.125);
     let detections =
         decode_yunet_face_detections(&output, &yunet_2023_options(), (32, 32)).unwrap();
@@ -390,9 +391,9 @@ fn yunet_decode_supports_single_tensor_layout() {
         f32_tensor(
             vec![2, 15],
             vec![
-                10.0, 20.0, 30.0, 40.0, 0.8, 12.0, 22.0, 28.0, 22.0, 20.0, 30.0, 14.0, 36.0,
-                26.0, 36.0, 50.0, 60.0, 70.0, 80.0, 0.2, 52.0, 62.0, 68.0, 62.0, 60.0, 70.0,
-                54.0, 76.0, 66.0, 76.0,
+                10.0, 20.0, 30.0, 40.0, 0.8, 12.0, 22.0, 28.0, 22.0, 20.0, 30.0, 14.0, 36.0, 26.0,
+                36.0, 50.0, 60.0, 70.0, 80.0, 0.2, 52.0, 62.0, 68.0, 62.0, 60.0, 70.0, 54.0, 76.0,
+                66.0, 76.0,
             ],
         ),
     )]);
@@ -423,8 +424,8 @@ fn yunet_decode_supports_batched_single_tensor_layout() {
         f32_tensor(
             vec![1, 1, 15],
             vec![
-                -10.0, -10.0, 50.0, 50.0, 0.8, 0.0, 0.0, 60.0, 0.0, 25.0, 25.0, 0.0, 60.0,
-                60.0, 60.0,
+                -10.0, -10.0, 50.0, 50.0, 0.8, 0.0, 0.0, 60.0, 0.0, 25.0, 25.0, 0.0, 60.0, 60.0,
+                60.0,
             ],
         ),
     )]);
@@ -563,14 +564,12 @@ fn face_detector_runner_decodes_and_applies_nms() {
             vec![3, 15],
             vec![
                 1.0, 1.0, 9.0, 9.0, 0.9, 2.0, 2.0, 8.0, 2.0, 5.0, 5.0, 3.0, 8.0, 7.0, 8.0, 2.0,
-                2.0, 10.0, 10.0, 0.8, 3.0, 3.0, 9.0, 3.0, 6.0, 6.0, 4.0, 9.0, 8.0, 9.0, 12.0,
-                12.0, 15.0, 15.0, 0.7, 12.0, 12.0, 15.0, 12.0, 14.0, 14.0, 13.0, 15.0, 15.0,
-                15.0,
+                2.0, 10.0, 10.0, 0.8, 3.0, 3.0, 9.0, 3.0, 6.0, 6.0, 4.0, 9.0, 8.0, 9.0, 12.0, 12.0,
+                15.0, 15.0, 0.7, 12.0, 12.0, 15.0, 12.0, 14.0, 14.0, 13.0, 15.0, 15.0, 15.0,
             ],
         ),
     )]);
-    let mut detector =
-        OnnxFaceDetector::with_options(options, StubFaceRunner { output }).unwrap();
+    let mut detector = OnnxFaceDetector::with_options(options, StubFaceRunner { output }).unwrap();
     let detections = detector.detect_faces(&image().as_view()).unwrap();
     assert_eq!(detections.len(), 2);
     assert!(detections[0].confidence > detections[1].confidence);

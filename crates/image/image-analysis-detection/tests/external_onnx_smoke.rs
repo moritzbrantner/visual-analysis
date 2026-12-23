@@ -68,8 +68,12 @@ fn standard_detection_surface_finds_cats_in_coco_fixture() {
     );
     assert!(cats.iter().all(|cat| {
         cat["score"].as_f64().is_some_and(|score| score >= 0.5)
-            && cat["region"]["width"].as_u64().is_some_and(|width| width > 80)
-            && cat["region"]["height"].as_u64().is_some_and(|height| height > 100)
+            && cat["region"]["width"]
+                .as_u64()
+                .is_some_and(|width| width > 80)
+            && cat["region"]["height"]
+                .as_u64()
+                .is_some_and(|height| height > 100)
     }));
 }
 
@@ -109,11 +113,19 @@ fn standard_detection_surface_sorts_by_score_and_respects_limit() {
     let value = run_detection_with_limit(0.0, limit);
     assert_eq!(value["limit"], limit);
     let detections = value["detections"].as_array().expect("detections array");
-    assert_eq!(detections.len(), limit, "expected the requested top-k results");
+    assert_eq!(
+        detections.len(),
+        limit,
+        "expected the requested top-k results"
+    );
 
     let scores = detections
         .iter()
-        .map(|detection| detection["score"].as_f64().expect("numeric detection score"))
+        .map(|detection| {
+            detection["score"]
+                .as_f64()
+                .expect("numeric detection score")
+        })
         .collect::<Vec<_>>();
     assert!(
         scores.windows(2).all(|pair| pair[0] >= pair[1]),

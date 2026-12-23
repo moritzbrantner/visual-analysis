@@ -9,9 +9,9 @@ use image_analysis_processing::{
 };
 use video_analysis_core::{BoundingBox, DetectError, Result};
 
-use crate::onnx_bundle::validate_threshold;
 #[cfg(feature = "onnx")]
 use crate::onnx_bundle::runtime_onnx_error;
+use crate::onnx_bundle::validate_threshold;
 #[cfg(feature = "onnx")]
 use crate::validate_onnx_vision_bundle;
 use crate::{object_detection_options_from_bundle, ImageDetection};

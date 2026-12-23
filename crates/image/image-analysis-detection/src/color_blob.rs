@@ -303,7 +303,16 @@ mod tests {
 
     #[test]
     fn morphology_matches_per_pixel_definition_for_every_small_mask() {
-        for (width, height) in [(1, 1), (1, 4), (4, 1), (2, 3), (3, 3), (4, 3), (3, 4), (4, 4)] {
+        for (width, height) in [
+            (1, 1),
+            (1, 4),
+            (4, 1),
+            (2, 3),
+            (3, 3),
+            (4, 3),
+            (3, 4),
+            (4, 4),
+        ] {
             for bits in 0..1_u32 << (width * height) {
                 let mask = (0..width * height)
                     .map(|index| bits >> index & 1 == 1)

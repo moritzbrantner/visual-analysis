@@ -9,7 +9,10 @@ use runtime_core::{
 pub fn package_surface() -> PackageSurface {
     let operations = [
         ("describe", "Describe package"),
-        ("video.detectors.registry", "Summarize canonical detector registry"),
+        (
+            "video.detectors.registry",
+            "Summarize canonical detector registry",
+        ),
         (
             "video.detectors.flashFilter",
             "Describe canonical minimum-length policy",

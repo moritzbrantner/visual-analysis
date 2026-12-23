@@ -9,8 +9,8 @@ use image_analysis_core::{ImageView, OwnedImage};
 use image_analysis_detection::{FaceDetection, FaceLandmarks};
 use image_analysis_processing::{
     crop_image_rect, image_model_preprocessing_from_config, image_to_model_tensor,
-    preprocess_image_for_model,
-    validate_image_model_preprocessing, ChannelOrder, ImageModelPreprocessing, ImageModelTensor,
+    preprocess_image_for_model, validate_image_model_preprocessing, ChannelOrder,
+    ImageModelPreprocessing, ImageModelTensor,
 };
 use math_geometry_2d::RectU32;
 use model_runtime::{HuggingFaceModelSpec, ModelRuntimeBackend, ModelTask};
@@ -459,8 +459,13 @@ pub fn align_face_for_sface(
             height: output_height,
         });
     }
-    let transform =
-        sface_similarity_transform(landmarks, image.width, image.height, output_width, output_height)?;
+    let transform = sface_similarity_transform(
+        landmarks,
+        image.width,
+        image.height,
+        output_width,
+        output_height,
+    )?;
     warp_similarity_rgb(image, transform, output_width, output_height)
 }
 
@@ -495,9 +500,8 @@ fn sface_similarity_transform(
 
     let scale_x = f64::from(output_width) / SFACE_REFERENCE_SIZE;
     let scale_y = f64::from(output_height) / SFACE_REFERENCE_SIZE;
-    let destination = SFACE_REFERENCE_LANDMARKS.map(|point| {
-        [point[0] * scale_x, point[1] * scale_y]
-    });
+    let destination =
+        SFACE_REFERENCE_LANDMARKS.map(|point| [point[0] * scale_x, point[1] * scale_y]);
     let source_mean = [
         source.iter().map(|point| point[0]).sum::<f64>() / 5.0,
         source.iter().map(|point| point[1]).sum::<f64>() / 5.0,
@@ -807,8 +811,8 @@ impl<R: OnnxFaceEmbeddingRunner> FaceEmbedderBackend for OnnxFaceEmbedder<R> {
         if self.options.normalize {
             normalize_vector(&mut vector);
         }
-        let mut embedding = FaceEmbedding::new(vector)?
-            .attribute("facePreprocessing", preprocessing_kind);
+        let mut embedding =
+            FaceEmbedding::new(vector)?.attribute("facePreprocessing", preprocessing_kind);
         if let Some(detection) = detection {
             embedding = embedding.region(face_detection_box(detection, image)?);
         }
@@ -1513,12 +1517,9 @@ mod tests {
             ..OnnxFaceEmbeddingOptions::default()
         };
         let mut embedder = OnnxFaceEmbedder::with_options(options, runner).unwrap();
-        let detection = FaceDetection::new(
-            FaceBox::new(0.05, 0.05, 0.85, 0.9).unwrap(),
-            0.99,
-        )
-        .unwrap()
-        .landmarks(sface_landmarks_for_transform(224, 224, 2.0, 10.0, 12.0));
+        let detection = FaceDetection::new(FaceBox::new(0.05, 0.05, 0.85, 0.9).unwrap(), 0.99)
+            .unwrap()
+            .landmarks(sface_landmarks_for_transform(224, 224, 2.0, 10.0, 12.0));
 
         let embedding = embedder
             .embed_face(&coordinate_image(224, 224).as_view(), Some(&detection))

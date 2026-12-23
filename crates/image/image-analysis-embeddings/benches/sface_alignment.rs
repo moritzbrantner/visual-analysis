@@ -1,8 +1,8 @@
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
-use std::hint::black_box;
 use image_analysis_core::OwnedImage;
 use image_analysis_detection::FaceLandmarks;
 use image_analysis_embeddings::align_face_for_sface;
+use std::hint::black_box;
 
 const REFERENCE: [[f64; 2]; 5] = [
     [38.2946, 51.6963],

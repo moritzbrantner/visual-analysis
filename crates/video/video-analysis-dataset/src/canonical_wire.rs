@@ -3,7 +3,9 @@
 use media_core::{Timebase, Timestamp};
 use serde_json::{Map, Value};
 
-use super::{AnalysisDataset, AnalysisDatasetBorrowed, AnalysisDatasetOwned, DatasetRecord, TimestampRecord};
+use super::{
+    AnalysisDataset, AnalysisDatasetBorrowed, AnalysisDatasetOwned, DatasetRecord, TimestampRecord,
+};
 
 pub(crate) const CANONICAL_SCHEMA_VERSION: u32 = 3;
 
@@ -59,11 +61,8 @@ fn encode_timestamps(value: &mut Value) -> Result<(), String> {
         Value::Object(map) if legacy_timestamp(map) => {
             let legacy: TimestampRecord =
                 serde_json::from_value(Value::Object(map.clone())).map_err(|e| e.to_string())?;
-            let canonical = checked_timestamp(
-                legacy.pts,
-                legacy.timebase_num,
-                legacy.timebase_den,
-            )?;
+            let canonical =
+                checked_timestamp(legacy.pts, legacy.timebase_num, legacy.timebase_den)?;
             if !legacy.seconds.is_finite() || legacy.seconds != canonical.seconds() {
                 return Err(format!(
                     "legacy timestamp seconds disagree with rational PTS at {} ticks",
@@ -104,15 +103,23 @@ fn decode_timestamps(value: &mut Value, require_canonical: bool) -> Result<(), S
                 }
                 _ => return Err("canonical PTS must be a decimal string or safe integer".into()),
             };
-            let timebase = map.get("timebase").and_then(Value::as_object)
+            let timebase = map
+                .get("timebase")
+                .and_then(Value::as_object)
                 .ok_or("canonical timebase must be an object")?;
             if timebase.len() != 2 {
                 return Err("canonical timebase must have only num and den".into());
             }
-            let num = timebase.get("num").and_then(Value::as_i64)
-                .and_then(|v| i32::try_from(v).ok()).ok_or("invalid canonical numerator")?;
-            let den = timebase.get("den").and_then(Value::as_i64)
-                .and_then(|v| i32::try_from(v).ok()).ok_or("invalid canonical denominator")?;
+            let num = timebase
+                .get("num")
+                .and_then(Value::as_i64)
+                .and_then(|v| i32::try_from(v).ok())
+                .ok_or("invalid canonical numerator")?;
+            let den = timebase
+                .get("den")
+                .and_then(Value::as_i64)
+                .and_then(|v| i32::try_from(v).ok())
+                .ok_or("invalid canonical denominator")?;
             let canonical = checked_timestamp(pts, num, den)?;
             *value = serde_json::to_value(TimestampRecord::from(canonical))
                 .map_err(|e| e.to_string())?;

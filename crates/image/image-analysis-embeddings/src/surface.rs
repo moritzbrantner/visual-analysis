@@ -318,15 +318,12 @@ fn face_embed_value(request: FaceEmbedRequest) -> Result<serde_json::Value, Stri
             .map_err(|error| error.to_string())?
     } else {
         let image_path = request.image_path.expect("validated imagePath");
-        let image = image_analysis_io::read_image(&image_path)
-            .map_err(|error| format!("failed to read face embedding image `{image_path}`: {error}"))?;
+        let image = image_analysis_io::read_image(&image_path).map_err(|error| {
+            format!("failed to read face embedding image `{image_path}`: {error}")
+        })?;
         let view = image.as_view();
-        let detection = face_detection_for_request(
-            request.region,
-            request.landmarks,
-            view.width,
-            view.height,
-        )?;
+        let detection =
+            face_detection_for_request(request.region, request.landmarks, view.width, view.height)?;
         embedder
             .embed_face(&view, detection.as_ref())
             .map_err(|error| error.to_string())?
@@ -365,7 +362,9 @@ fn validate_face_landmark_request(
         return Ok(());
     };
     if region.is_none() {
-        return Err("face embedding landmarks require a region from the same detection".to_string());
+        return Err(
+            "face embedding landmarks require a region from the same detection".to_string(),
+        );
     }
     if points.len() != 5 {
         return Err(format!(
@@ -397,9 +396,8 @@ fn face_detection_for_request(
     };
     let mut detection = face_detection_for_region(region, image_width, image_height)?;
     if let Some(points) = landmarks {
-        detection = detection.landmarks(
-            FaceLandmarks::new(points).map_err(|error| error.to_string())?,
-        );
+        detection =
+            detection.landmarks(FaceLandmarks::new(points).map_err(|error| error.to_string())?);
     }
     Ok(Some(detection))
 }
@@ -549,7 +547,10 @@ mod tests {
             .find(|operation| operation.id.as_str() == "image.embeddings.faceEmbed")
             .expect("face embed operation");
         assert_eq!(operation.input_schema["additionalProperties"], false);
-        assert_eq!(operation.input_schema["properties"]["landmarks"]["minItems"], 5);
+        assert_eq!(
+            operation.input_schema["properties"]["landmarks"]["minItems"],
+            5
+        );
         assert_eq!(
             operation.input_schema["properties"]["landmarks"]["items"]["items"]["minimum"],
             serde_json::json!(0.0)
@@ -586,7 +587,10 @@ mod tests {
             .find(|operation| operation.id.as_str() == "image.embeddings.models")
             .expect("models operation");
         assert_eq!(operation.input_schema["additionalProperties"], false);
-        assert_eq!(operation.input_schema["properties"]["task"]["type"], "string");
+        assert_eq!(
+            operation.input_schema["properties"]["task"]["type"],
+            "string"
+        );
 
         let error = run_surface_operation(SurfaceRequest {
             operation: OperationId::new("image.embeddings.models"),
@@ -688,18 +692,16 @@ mod tests {
         .expect("request")
         .expect("detection");
         assert_eq!(detection.landmarks.as_ref().unwrap().points.len(), 5);
-        assert_eq!(detection.landmarks.as_ref().unwrap().points[2], [0.45, 0.45]);
+        assert_eq!(
+            detection.landmarks.as_ref().unwrap().points[2],
+            [0.45, 0.45]
+        );
     }
 
     #[test]
     fn face_request_rejects_landmarks_without_region_or_wrong_count() {
-        let without_region = face_detection_for_request(
-            None,
-            Some(vec![[0.5, 0.5]; 5]),
-            100,
-            100,
-        )
-        .expect_err("landmarks need region");
+        let without_region = face_detection_for_request(None, Some(vec![[0.5, 0.5]; 5]), 100, 100)
+            .expect_err("landmarks need region");
         assert!(without_region.contains("require a region"));
 
         let wrong_count = face_detection_for_request(
