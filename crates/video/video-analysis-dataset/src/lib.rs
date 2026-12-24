@@ -1,7 +1,7 @@
 #![doc = include_str!("../README.md")]
 
-pub mod surface;
 mod canonical_wire;
+pub mod surface;
 use std::collections::BTreeMap;
 use std::mem;
 
@@ -92,7 +92,9 @@ impl<'de> Deserialize<'de> for AnalysisDataset {
         D: serde::Deserializer<'de>,
     {
         let value = serde_json::Value::deserialize(deserializer)?;
-        if value.pointer("/metadata/schema_version").and_then(serde_json::Value::as_u64)
+        if value
+            .pointer("/metadata/schema_version")
+            .and_then(serde_json::Value::as_u64)
             == Some(u64::from(canonical_wire::CANONICAL_SCHEMA_VERSION))
         {
             canonical_wire::decode_dataset(value).map_err(D::Error::custom)
@@ -264,9 +266,7 @@ impl DatasetRecord {
 
     /// Decode a v3 record (or an unchanged v2 record) through the explicit
     /// timestamp compatibility adapter.
-    pub fn from_canonical_v3_value(
-        value: serde_json::Value,
-    ) -> std::result::Result<Self, String> {
+    pub fn from_canonical_v3_value(value: serde_json::Value) -> std::result::Result<Self, String> {
         canonical_wire::decode_record(value)
     }
 
@@ -944,9 +944,11 @@ mod tests {
     fn canonical_v3_roundtrip_preserves_integer_pts_without_persisted_seconds() {
         let timestamp = Timestamp::new(i64::MAX, Timebase::new(1, 90_000));
         let mut dataset = AnalysisDataset::empty();
-        dataset.push(DatasetRecord::Observation(ObservationRecord::from_observation(
-            Observation::new("ocr", ObservationKind::Text).at_timestamp(timestamp),
-        )));
+        dataset.push(DatasetRecord::Observation(
+            ObservationRecord::from_observation(
+                Observation::new("ocr", ObservationKind::Text).at_timestamp(timestamp),
+            ),
+        ));
         dataset.promote_to_canonical_v3().unwrap();
 
         let wire = serde_json::to_value(&dataset).unwrap();
@@ -965,16 +967,21 @@ mod tests {
     #[test]
     fn legacy_v2_timestamps_roundtrip_in_their_original_shape() {
         let mut dataset = AnalysisDataset::empty();
-        dataset.push(DatasetRecord::Observation(ObservationRecord::from_observation(
-            Observation::new("ocr", ObservationKind::Text)
-                .at_timestamp(Timestamp::new(15, Timebase::new(1, 10))),
-        )));
+        dataset.push(DatasetRecord::Observation(
+            ObservationRecord::from_observation(
+                Observation::new("ocr", ObservationKind::Text)
+                    .at_timestamp(Timestamp::new(15, Timebase::new(1, 10))),
+            ),
+        ));
         let wire = serde_json::to_value(&dataset).unwrap();
         assert_eq!(wire["metadata"]["schema_version"], 2);
         let timestamp = &wire["records"][0]["observation"]["timestamp"];
         assert_eq!(timestamp["timebase_den"], 10);
         assert_eq!(timestamp["seconds"], 1.5);
-        assert_eq!(serde_json::from_value::<AnalysisDataset>(wire).unwrap(), dataset);
+        assert_eq!(
+            serde_json::from_value::<AnalysisDataset>(wire).unwrap(),
+            dataset
+        );
     }
 
     #[test]
@@ -994,10 +1001,12 @@ mod tests {
     #[test]
     fn v3_deserialization_rejects_legacy_timestamp_shapes() {
         let mut dataset = AnalysisDataset::empty();
-        dataset.push(DatasetRecord::Observation(ObservationRecord::from_observation(
-            Observation::new("ocr", ObservationKind::Text)
-                .at_timestamp(Timestamp::new(4, Timebase::new(1, 24))),
-        )));
+        dataset.push(DatasetRecord::Observation(
+            ObservationRecord::from_observation(
+                Observation::new("ocr", ObservationKind::Text)
+                    .at_timestamp(Timestamp::new(4, Timebase::new(1, 24))),
+            ),
+        ));
         let mut wire = serde_json::to_value(dataset).unwrap();
         wire["metadata"]["schema_version"] = 3.into();
         assert!(serde_json::from_value::<AnalysisDataset>(wire).is_err());

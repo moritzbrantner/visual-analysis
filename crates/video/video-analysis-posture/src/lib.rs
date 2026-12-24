@@ -5,6 +5,7 @@ pub mod surface;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+pub use geometry::{LineSegment3, Point3, Vector3};
 use image_analysis_core::ImageView;
 use image_analysis_processing::{
     image_model_preprocessing_from_config, preprocess_image_for_model,
@@ -12,7 +13,6 @@ use image_analysis_processing::{
 };
 use math_geometry_2d::{NormalizedPoint2, Point2f, Size2u};
 use serde::{Deserialize, Serialize};
-pub use geometry::{LineSegment3, Point3, Vector3};
 use video_analysis_core::{
     BoundingBox, DetectError, Observation, ObservationKind, Result, VideoAnalyzer, VideoFrame,
 };

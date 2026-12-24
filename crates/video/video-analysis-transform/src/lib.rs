@@ -771,7 +771,9 @@ mod tests {
         let joined = join_by_time_indexed(
             &left,
             &right,
-            TemporalJoinOptions { tolerance_seconds: 0.1 },
+            TemporalJoinOptions {
+                tolerance_seconds: 0.1,
+            },
             &mut work,
         );
         assert!(joined.is_empty());
@@ -784,17 +786,15 @@ mod tests {
 
     #[test]
     fn indexed_temporal_join_remains_output_ordered_for_dense_matches() {
-        let left = (0..100)
-            .map(|i| timed_feature(i, 0.0))
-            .collect::<Vec<_>>();
-        let right = (0..100)
-            .map(|i| timed_feature(i, 0.0))
-            .collect::<Vec<_>>();
+        let left = (0..100).map(|i| timed_feature(i, 0.0)).collect::<Vec<_>>();
+        let right = (0..100).map(|i| timed_feature(i, 0.0)).collect::<Vec<_>>();
         let mut work = TemporalJoinWork::default();
         let joined = join_by_time_indexed(
             &left,
             &right,
-            TemporalJoinOptions { tolerance_seconds: 0.0 },
+            TemporalJoinOptions {
+                tolerance_seconds: 0.0,
+            },
             &mut work,
         );
         assert_eq!(joined, quadratic_join(&left, &right, 0.0));
