@@ -13,9 +13,8 @@ Two library-only posture crates (`video-analysis-posture`,
 
 For the Rust packages assigned to `visual-analysis`, this repository is the canonical source, test, issue, version, and release authority. Historical copies in `rust-packages` are compatibility/provenance material and must not become a competing implementation or publication source. Ownership does not itself authorize publication, tags, or historical source removal.
 
-This extraction is structural. Behavioral, build, test, lint, documentation,
-WASM, package, consumer, and benchmark evidence was deliberately not run or
-claimed. See [docs/PROVENANCE.md](docs/PROVENANCE.md) and
+The extraction itself was structural and made no behavioral claims. See
+[docs/PROVENANCE.md](docs/PROVENANCE.md) and
 [docs/repository-split/package-ownership.json](docs/repository-split/package-ownership.json).
 
 ## Build from a fresh clone
@@ -31,7 +30,7 @@ The bootstrap fetches exactly two declared, revision-pinned public inputs next t
 
 ## Migration status
 
-The workspace keeps exact registry coordinates in committed package manifests. Normal feature work may activate only the exact `moenarch-foundation` source revision declared in `.coding-tooling.source-deps.json`; the generated Cargo configuration remains ignored and uncommitted. `moenarch-text-core` and `scenedetect-core` remain registry-level compatibility/adapter dependencies rather than sibling source-workspace requirements.
+The workspace keeps registry coordinates in committed package manifests. Normal feature work may activate only the exact `moenarch-foundation` source revision declared in `.coding-tooling.source-deps.json`; the generated Cargo configuration remains ignored and uncommitted. `moenarch-text-core` and `scenedetect-core` remain registry-level compatibility/adapter dependencies rather than sibling source-workspace requirements.
 
 This keeps the normal source graph directional: visual capabilities may build on foundation, while NLP enrichment and scene-detection interoperability cross explicit compatibility or adapter seams. `video-analysis-detectors::canonical` remains the concrete adapter around `scenedetect-core`; scene algorithms stay owned by `scenedetect-rs`.
 

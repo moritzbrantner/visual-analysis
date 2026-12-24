@@ -10,8 +10,8 @@ The source-derived inventory consists of:
 - 1 shared vision family: vision-core.
 
 Each family retains library, CLI, server, Rust WASM, app, and Bun WASM surfaces:
-108 Cargo packages and 54 Bun packages. The focused UI is one additional
-destination-authored private package and is not part of the source count.
+108 Cargo packages and 54 Bun packages. The apps take their shared workbench from
+`platform-packages`; this repository has no UI package of its own.
 
 Migrated library-only packages (rust-packages#179, from rust-packages
 `81a327cddc88c1584368fbfc1e16357ecb88f179`):

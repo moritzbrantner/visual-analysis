@@ -14,11 +14,15 @@ trees. The source checkout was never modified or removed.
 `docs/repository-split/source-byte-identity.json` records SHA-256 for all 911
 source files selected at the frozen commit. Unadapted files are verified byte
 for byte. Adapted files are identified separately and comprise dependency
-manifests, scene adapter boundaries, and app references to the focused UI.
+manifests, scene adapter boundaries, and app references to the shared workbench.
+Files changed after the extraction are listed in
+`docs/repository-split/post-extraction-adaptations.json`; the structural check
+fails for a changed file that is missing there.
 
 ## Intentional adaptations
 
-- Cross-repository Cargo dependencies use exact registry coordinates.
+- Cross-repository Cargo dependencies use registry coordinates: caret ranges for
+  `moenarch-*` crates, pinned to one build by `Cargo.lock`.
 - Dataset and recognition manifests no longer declare four spatial reverse
   edges; detector dev-dependencies no longer use monolith test support.
 - Canonical shared scene-detector implementations are not copied as active
@@ -33,8 +37,7 @@ No behavioral equivalence is asserted by this structural bootstrap.
 ## Registry-resolution handoff
 
 The committed `Cargo.lock` records registry sources and checksums for every
-cross-repository Rust dependency declared by this workspace. In particular,
-the two prerequisites that blocked the initial bootstrap are resolved as
-`moenarch-audio-contracts =0.1.0` and `scenedetect-core =0.1.0`. This is an
-additive migration record, not publication, source-removal, or behavioral
+cross-repository Rust dependency declared by this workspace, including the two
+that blocked the initial bootstrap, `moenarch-audio-contracts` and
+`scenedetect-core`. This is an additive migration record, not publication, source-removal, or behavioral
 verification evidence.

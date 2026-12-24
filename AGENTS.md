@@ -6,45 +6,39 @@ Run the installed `moenarch-verification-harness` skill's `audit` command before
 Early selection is advisory; `full` remains the handoff gate. See `.harness/README.md`.
 <!-- verification-harness:end -->
 
-Read `CONTEXT.md`, `docs/PROVENANCE.md`, `docs/OWNERSHIP.md`, `docs/SOURCE_DEVELOPMENT.md`, and the checked inventories before changing package boundaries or cross-repository dependencies.
+The `.harness/` profile is a draft. Activating it needs an explicit maintainer decision.
+
+## Layout
+
+- `crates/{image,video,vision}/<family>` holds the code. `lib.rs` declares modules and re-exports the public API; new code goes into the module that owns the subject. `surface.rs` is the operation interface of the package.
+- `<family>-cli`, `<family>-server`, `crates/bindings/<family>-wasm` and `packages/` are thin shells over that surface. Keep behaviour out of them.
+- `site/` is the GitHub Pages workbench.
 
 ## Boundaries
 
-- Keep exactly the 27 source families plus the two migrated library-only posture crates classified in the ownership inventory.
-- Do not add ComfyUI or spatial packages, spatial reverse dependencies, sibling repository paths, moving Git dependencies, or rust-packages test support to committed package manifests.
-- Keep exact registry coordinates in package manifests. Normal source development temporarily replaces only the declared `moenarch-foundation` packages through the managed, ignored Cargo configuration.
-- Do not add NLP or scene-detection repositories to the normal source workspace. Existing `text-core` usage is a compatibility/data-contract surface; `scenedetect-core` crosses through explicit detector adapters. New cross-domain behavior belongs in an adapter or consuming application.
-- The declared foundation worktree must exist at its exact pinned revision before source activation. `bash scripts/bootstrap-source-deps.sh` fetches the declared pins into the sibling directories when they are absent and refuses a sibling at another revision; an outer coding workspace may provide them instead. Do not add private-repository tokens or authenticated Git fallback to hosted CI.
-- Ordinary feature work is source-first. Do not publish crates, bump package versions, create tags, or start a release train merely to unblock development.
-- Keep package versions stable during source work when compatibility permits; a dedicated release task owns version bumps, publication, and registry-only verification.
-- If a consumer task expands beyond the consumer plus two upstream repositories, treat that as an architecture boundary problem unless broader migration scope was explicitly assigned.
-- Treat `scenedetect-core` as the canonical owner of shared scene algorithms; keep `video-analysis-detectors::canonical` as the integration seam rather than copying scene algorithms into visual core.
-- The app packages use the shared workbench `@moritzbrantner/analysis-workbench` from `platform-packages`, pinned once in the `catalog` of the root `package.json`. Change the workbench there, not here.
-- Never publish, tag, release, remove monolith source, or merge the bootstrap without a separate exact authorization.
-- Registry-only dependency verification is release evidence; it is not required before exact source-mode implementation evidence is useful.
+Read `CONTEXT.md` and `docs/OWNERSHIP.md` before changing package boundaries, and `docs/SOURCE_DEVELOPMENT.md` before touching dependencies on other repositories.
+
+- The package set is fixed by the ownership inventory: 27 families plus two posture libraries. No ComfyUI or spatial packages.
+- Manifests use registry coordinates only: no sibling paths, no Git dependencies, no rust-packages test support. Source mode replaces only the declared `moenarch-foundation` packages, through ignored Cargo configuration.
+- Scene algorithms belong to `scenedetect-core`; `video-analysis-detectors::canonical` is the adapter. `text-core` is used for data contracts only. Other cross-domain behaviour belongs in an adapter or in the consuming application.
+- The apps use `@moritzbrantner/analysis-workbench` from `platform-packages`, pinned once in the `catalog` of the root `package.json`. Change the workbench there, not here.
+- A task that needs more than this repository plus two upstream ones is a boundary problem, unless broader scope was assigned.
+- Never publish, tag, bump versions or remove rust-packages source without separate exact authorization. Do not start a release to unblock feature work.
+- No private-repository tokens or authenticated Git fallback in hosted CI.
+- A file extracted from rust-packages that you change for the first time must be added to `docs/repository-split/post-extraction-adaptations.json`; the structural check names it.
 
 ## Verification
 
-Run the tests, lints and builds that cover the change, and preserve the
-structural ownership checks.
-
-For the video audit scope, run `bash scripts/check-audit-regressions.sh` after
-activating the declared Foundation source graph. Browser request-isolation tests
-run with `python tests/browser/vision_races.py` (Playwright 1.57.0 and Chromium).
-Keep model downloads out of deterministic tests; native ONNX/model acceptance
-remains a separate opt-in gate. Wall-clock benchmark comparisons are evidence,
-not a portable pass/fail threshold. Allocation, lifetime, output, and work-count
-assertions are blocking regression fences. The draft Harness is not promoted by
-this maintenance policy.
-
-## Structural checks
-
 ```bash
-python3 scripts/check_visual_extraction.py --check  # authoritative structural and registry-coordinate audit
+bash scripts/bootstrap-source-deps.sh                                  # once: pinned sources, source mode
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+python3 scripts/check_visual_extraction.py --check                     # structure and registry coordinates
+bun run boundary:check                                                 # capability boundary
 ```
 
-`bun run structural:prepare` checks the static inventory without querying the
-registry. Use it for focused iteration; it is not an authoritative gate.
-
-The `.harness/` profile is draft and non-authoritative. Activating it requires
-an explicit maintainer decision.
+- Changes to video crates or `site/`: also `bash scripts/check-audit-regressions.sh` (needs FFmpeg) and `python tests/browser/vision_races.py`. `docs/AUDIT_REGRESSION_FENCES.md` explains the fences.
+- The default build skips code behind `onnx`, `local-onnx`, `ocr` and `ffmpeg-tests`. Test a changed crate with `--all-features`.
+- Keep model downloads out of deterministic tests; native model tests are `#[ignore]`d and opt-in.
+- Allocation, lifetime, output and work-count assertions block. Wall-clock benchmark results are evidence only.
+- `bun run structural:prepare` skips the registry query. It is for iteration, not a gate.
