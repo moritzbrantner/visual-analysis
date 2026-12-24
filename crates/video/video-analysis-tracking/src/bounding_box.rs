@@ -30,10 +30,7 @@ pub fn bbox_iou(left: BoundingBox, right: BoundingBox) -> f32 {
     let Some(intersection) = bbox_intersection(left, right) else {
         return 0.0;
     };
-    let intersection = intersection.width as f32 * intersection.height as f32;
-    let left_area = left.width as f32 * left.height as f32;
-    let right_area = right.width as f32 * right.height as f32;
-    intersection / (left_area + right_area - intersection)
+    bbox_iou_with_intersection(left, right, intersection)
 }
 
 pub(crate) fn bbox_iou_with_intersection(

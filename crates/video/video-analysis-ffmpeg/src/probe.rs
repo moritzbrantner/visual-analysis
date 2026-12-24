@@ -1,5 +1,6 @@
 //! FFprobe calls and the parsing of their output.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -15,8 +16,7 @@ use crate::runtime::{FfmpegRuntimeBackend, FfmpegRuntimeOptions};
 
 /// Returns probe.
 pub fn probe(path: impl AsRef<Path>) -> std::result::Result<VideoMetadata, FfmpegError> {
-    let path = path.as_ref().to_path_buf();
-    probe_path_with_mode(path, SourceMode::Recorded)
+    probe_with_runtime(path, &FfmpegRuntimeOptions::command())
 }
 
 /// Returns probe using explicit runtime options.
@@ -24,19 +24,17 @@ pub fn probe_with_runtime(
     path: impl AsRef<Path>,
     runtime: &FfmpegRuntimeOptions,
 ) -> std::result::Result<VideoMetadata, FfmpegError> {
-    let path = path.as_ref().to_path_buf();
     probe_path_with_runtime(path, SourceMode::Recorded, runtime)
 }
 
 /// Returns probe input.
 pub fn probe_input(input: impl AsRef<str>) -> std::result::Result<VideoMetadata, FfmpegError> {
-    probe_input_with_mode(input.as_ref(), None, SourceMode::Recorded)
+    probe_input_with_ffprobe(input.as_ref(), None, SourceMode::Recorded)
 }
 
 /// Returns probe audio.
 pub fn probe_audio(path: impl AsRef<Path>) -> std::result::Result<AudioMetadata, FfmpegError> {
-    let path = path.as_ref().to_path_buf();
-    probe_audio_path_with_mode(path, SourceMode::Recorded)
+    probe_audio_with_runtime(path, &FfmpegRuntimeOptions::command())
 }
 
 /// Returns audio probe using explicit runtime options.
@@ -45,14 +43,15 @@ pub fn probe_audio_with_runtime(
     runtime: &FfmpegRuntimeOptions,
 ) -> std::result::Result<AudioMetadata, FfmpegError> {
     let path = path.as_ref().to_path_buf();
-    probe_audio_path_with_runtime(path, SourceMode::Recorded, runtime)
+    let input = path.to_string_lossy().into_owned();
+    probe_audio_input_with_runtime(&input, Some(path), SourceMode::Recorded, runtime)
 }
 
 /// Returns probe audio input.
 pub fn probe_audio_input(
     input: impl AsRef<str>,
 ) -> std::result::Result<AudioMetadata, FfmpegError> {
-    probe_audio_input_with_mode(input.as_ref(), None, SourceMode::Recorded)
+    probe_audio_input_with_ffprobe(input.as_ref(), None, SourceMode::Recorded, 0)
 }
 
 /// Probes and returns a typed inventory of every stream in a media file.
@@ -68,33 +67,16 @@ pub fn probe_streams_input(
     input: impl AsRef<str>,
 ) -> std::result::Result<MediaStreamInventory, FfmpegError> {
     let input = input.as_ref();
-    let output = Command::new("ffprobe")
-        .arg("-v")
-        .arg("error")
-        .arg("-show_entries")
-        .arg("stream=index,codec_type,codec_name,channels,sample_rate:stream_tags=language:stream_disposition=default")
-        .arg("-of")
-        .arg("json")
-        .arg(input)
-        .output()
-        .map_err(|err| FfmpegError::ProbeFailed {
-            input: input.to_string(),
-            message: err.to_string(),
-        })?;
-    if !output.status.success() {
-        return Err(FfmpegError::ProbeFailed {
-            input: input.to_string(),
-            message: String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        });
-    }
-    parse_stream_inventory(&String::from_utf8_lossy(&output.stdout))
-}
-
-fn probe_path_with_mode(
-    path: impl AsRef<Path>,
-    mode: SourceMode,
-) -> std::result::Result<VideoMetadata, FfmpegError> {
-    probe_path_with_runtime(path, mode, &FfmpegRuntimeOptions::command())
+    let output = run_ffprobe(
+        input,
+        &[
+            "-show_entries",
+            "stream=index,codec_type,codec_name,channels,sample_rate:stream_tags=language:stream_disposition=default",
+            "-of",
+            "json",
+        ],
+    )?;
+    parse_stream_inventory(&String::from_utf8_lossy(&output))
 }
 
 pub(crate) fn probe_path_with_runtime(
@@ -105,23 +87,6 @@ pub(crate) fn probe_path_with_runtime(
     let path = path.as_ref().to_path_buf();
     let input = path.to_string_lossy().into_owned();
     probe_input_with_runtime(&input, Some(path), mode, runtime)
-}
-
-fn probe_audio_path_with_mode(
-    path: impl AsRef<Path>,
-    mode: SourceMode,
-) -> std::result::Result<AudioMetadata, FfmpegError> {
-    probe_audio_path_with_runtime(path, mode, &FfmpegRuntimeOptions::command())
-}
-
-fn probe_audio_path_with_runtime(
-    path: impl AsRef<Path>,
-    mode: SourceMode,
-    runtime: &FfmpegRuntimeOptions,
-) -> std::result::Result<AudioMetadata, FfmpegError> {
-    let path = path.as_ref().to_path_buf();
-    let input = path.to_string_lossy().into_owned();
-    probe_audio_input_with_runtime(&input, Some(path), mode, runtime)
 }
 
 fn probe_audio_input_with_runtime(
@@ -142,9 +107,9 @@ fn probe_audio_input_with_runtime_and_ordinal(
 ) -> std::result::Result<AudioMetadata, FfmpegError> {
     match runtime.backend {
         FfmpegRuntimeBackend::Command => {
-            probe_audio_input_with_mode_and_ordinal(input, path, mode, audio_stream_ordinal)
+            probe_audio_input_with_ffprobe(input, path, mode, audio_stream_ordinal)
         }
-        FfmpegRuntimeBackend::Native => native_probe_audio_input(input, path, mode),
+        FfmpegRuntimeBackend::Native => Err(native_runtime_unavailable(input)),
     }
 }
 
@@ -159,7 +124,7 @@ pub(crate) fn probe_selected_audio_input(
         return probe_audio_input_with_runtime(input, path, mode, runtime);
     };
     if matches!(runtime.backend, FfmpegRuntimeBackend::Native) {
-        return native_probe_audio_input(input, path, mode);
+        return Err(native_runtime_unavailable(input));
     }
     let inventory = probe_streams_input(input)?;
     validate_audio_stream_selection(
@@ -176,47 +141,29 @@ pub(crate) fn probe_input_with_runtime(
     runtime: &FfmpegRuntimeOptions,
 ) -> std::result::Result<VideoMetadata, FfmpegError> {
     match runtime.backend {
-        FfmpegRuntimeBackend::Command => probe_input_with_mode(input, path, mode),
-        FfmpegRuntimeBackend::Native => native_probe_input(input, path, mode),
+        FfmpegRuntimeBackend::Command => probe_input_with_ffprobe(input, path, mode),
+        FfmpegRuntimeBackend::Native => Err(native_runtime_unavailable(input)),
     }
 }
 
-fn probe_audio_input_with_mode(
-    input: &str,
-    path: Option<PathBuf>,
-    mode: SourceMode,
-) -> std::result::Result<AudioMetadata, FfmpegError> {
-    probe_audio_input_with_mode_and_ordinal(input, path, mode, 0)
-}
-
-fn probe_audio_input_with_mode_and_ordinal(
+fn probe_audio_input_with_ffprobe(
     input: &str,
     path: Option<PathBuf>,
     mode: SourceMode,
     audio_stream_ordinal: usize,
 ) -> std::result::Result<AudioMetadata, FfmpegError> {
-    let output = Command::new("ffprobe")
-        .arg("-v")
-        .arg("error")
-        .arg("-select_streams")
-        .arg(format!("a:{audio_stream_ordinal}"))
-        .arg("-show_entries")
-        .arg("stream=sample_rate,channels,duration")
-        .arg("-of")
-        .arg("default=noprint_wrappers=1:nokey=1")
-        .arg(input)
-        .output()
-        .map_err(|err| FfmpegError::ProbeFailed {
-            input: input.to_string(),
-            message: err.to_string(),
-        })?;
-    if !output.status.success() {
-        return Err(FfmpegError::ProbeFailed {
-            input: input.to_string(),
-            message: String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        });
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
+    let output = run_ffprobe(
+        input,
+        &[
+            "-select_streams",
+            &format!("a:{audio_stream_ordinal}"),
+            "-show_entries",
+            "stream=sample_rate,channels,duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+        ],
+    )?;
+    let text = String::from_utf8_lossy(&output);
     let mut lines = text.lines();
     let sample_rate = parse_u32(lines.next(), "sample_rate")?;
     let channels = parse_u16(lines.next(), "channels")?;
@@ -236,33 +183,23 @@ fn probe_audio_input_with_mode_and_ordinal(
     })
 }
 
-fn probe_input_with_mode(
+fn probe_input_with_ffprobe(
     input: &str,
     path: Option<PathBuf>,
     mode: SourceMode,
 ) -> std::result::Result<VideoMetadata, FfmpegError> {
-    let output = Command::new("ffprobe")
-        .arg("-v")
-        .arg("error")
-        .arg("-select_streams")
-        .arg("v:0")
-        .arg("-show_entries")
-        .arg("stream=width,height,avg_frame_rate,duration:stream_side_data=rotation")
-        .arg("-of")
-        .arg("default=noprint_wrappers=1")
-        .arg(input)
-        .output()
-        .map_err(|err| FfmpegError::ProbeFailed {
-            input: input.to_string(),
-            message: err.to_string(),
-        })?;
-    if !output.status.success() {
-        return Err(FfmpegError::ProbeFailed {
-            input: input.to_string(),
-            message: String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        });
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
+    let output = run_ffprobe(
+        input,
+        &[
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height,avg_frame_rate,duration:stream_side_data=rotation",
+            "-of",
+            "default=noprint_wrappers=1",
+        ],
+    )?;
+    let text = String::from_utf8_lossy(&output);
     let field = |name: &str| {
         text.lines()
             .filter_map(|line| line.split_once('='))
@@ -291,26 +228,35 @@ fn probe_input_with_mode(
     })
 }
 
-fn native_probe_input(
-    input: &str,
-    _path: Option<PathBuf>,
-    _mode: SourceMode,
-) -> std::result::Result<VideoMetadata, FfmpegError> {
-    Err(FfmpegError::ProbeFailed {
+fn native_runtime_unavailable(input: &str) -> FfmpegError {
+    FfmpegError::ProbeFailed {
         input: input.to_string(),
         message: "ffmpeg-native feature is not enabled".to_string(),
-    })
+    }
 }
 
-fn native_probe_audio_input(
-    input: &str,
-    _path: Option<PathBuf>,
-    _mode: SourceMode,
-) -> std::result::Result<AudioMetadata, FfmpegError> {
-    Err(FfmpegError::ProbeFailed {
-        input: input.to_string(),
-        message: "ffmpeg-native feature is not enabled".to_string(),
-    })
+/// Runs `ffprobe -v error <args> <input>` and returns what it printed.
+pub(crate) fn run_ffprobe(
+    input: impl AsRef<OsStr>,
+    args: &[&str],
+) -> std::result::Result<Vec<u8>, FfmpegError> {
+    let input = input.as_ref();
+    let failed = |message: String| FfmpegError::ProbeFailed {
+        input: input.to_string_lossy().into_owned(),
+        message,
+    };
+    let output = Command::new("ffprobe")
+        .args(["-v", "error"])
+        .args(args)
+        .arg(input)
+        .output()
+        .map_err(|error| failed(error.to_string()))?;
+    if !output.status.success() {
+        return Err(failed(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ));
+    }
+    Ok(output.stdout)
 }
 
 fn parse_u32(value: Option<&str>, name: &str) -> std::result::Result<u32, FfmpegError> {

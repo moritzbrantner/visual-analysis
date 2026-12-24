@@ -1,11 +1,11 @@
 //! Integer presentation timestamps of the frames FFmpeg decodes.
 
 use std::path::Path;
-use std::process::Command;
 
 use video_analysis_core::{FramePosition, Timebase, Timestamp};
 
 use crate::error::FfmpegError;
+use crate::probe::run_ffprobe;
 
 /// Source PTS and an exclusive last-frame end, both measured in FFprobe's
 /// original stream timebase. Exact mode requires frame-count parity at EOF.
@@ -21,29 +21,19 @@ pub(crate) struct ExactFrameTimes {
 pub(crate) fn probe_exact_frame_times(
     path: &Path,
 ) -> std::result::Result<ExactFrameTimes, FfmpegError> {
-    let output = Command::new("ffprobe")
-        .arg("-v")
-        .arg("error")
-        .arg("-select_streams")
-        .arg("v:0")
-        .arg("-show_frames")
-        .arg("-show_entries")
-        .arg("stream=time_base:frame=pts,duration,pkt_duration")
-        .arg("-of")
-        .arg("json")
-        .arg(path)
-        .output()
-        .map_err(|error| FfmpegError::ProbeFailed {
-            input: path.display().to_string(),
-            message: error.to_string(),
-        })?;
-    if !output.status.success() {
-        return Err(FfmpegError::ProbeFailed {
-            input: path.display().to_string(),
-            message: String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        });
-    }
-    parse_exact_frame_times(&output.stdout)
+    let output = run_ffprobe(
+        path,
+        &[
+            "-select_streams",
+            "v:0",
+            "-show_frames",
+            "-show_entries",
+            "stream=time_base:frame=pts,duration,pkt_duration",
+            "-of",
+            "json",
+        ],
+    )?;
+    parse_exact_frame_times(&output)
 }
 
 fn exact_pts(value: &serde_json::Value, field: &str) -> std::result::Result<i64, FfmpegError> {
