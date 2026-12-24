@@ -94,14 +94,14 @@ impl OnnxImageCaptioner {
                 })?;
             resolve_captioning_token_ids(&mut options, &tokenizer, &info)?;
             validate_captioning_options(&options)?;
-            return Ok(Self {
+            Ok(Self {
                 options,
                 encoder: runtime_onnx::OnnxSession::from_file(&info.encoder_path)
                     .map_err(runtime_onnx_error)?,
                 decoder: runtime_onnx::OnnxSession::from_file(&info.decoder_path)
                     .map_err(runtime_onnx_error)?,
                 tokenizer,
-            });
+            })
         }
 
         #[cfg(not(feature = "local-onnx"))]

@@ -137,7 +137,7 @@ pub(super) fn run_caption_encoder(
         }])
         .map_err(runtime_onnx_error)?;
     runtime_onnx::first_f32_output(&outputs)
-        .map(Clone::clone)
+        .cloned()
         .map_err(runtime_onnx_error)
         .and_then(|tensor| {
             validate_encoder_hidden_states(&tensor)?;
