@@ -43,9 +43,9 @@ pub struct ImageEmbeddingCatalogEntry {
     pub runtime: ImageEmbeddingRuntime,
     /// Whether the runtime is available in the default contributor build.
     pub supported: bool,
-    /// Optional fallback entry id.
+    /// Always `None`: a model has no substitute. Kept for compatibility.
     pub fallback: Option<String>,
-    /// Human-readable note for unsupported or fallback-only paths.
+    /// Human-readable note for unsupported paths.
     pub note: Option<String>,
 }
 

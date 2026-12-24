@@ -40,9 +40,9 @@ pub struct ImageClassificationCatalogEntry {
     pub runtime: ImageClassificationRuntime,
     /// Whether the runtime is available in the default contributor build.
     pub supported: bool,
-    /// Optional fallback entry id.
+    /// Always `None`: a model has no substitute. Kept for compatibility.
     pub fallback: Option<String>,
-    /// Human-readable note for unsupported or fallback-only paths.
+    /// Human-readable note for unsupported paths.
     pub note: Option<String>,
 }
 
@@ -80,8 +80,7 @@ pub fn image_classification_catalog(
         ImageClassificationPreset::VitBasePatch16_224.model_spec(),
         ModelRuntimeBackend::Onnx,
         cfg!(feature = "local-onnx"),
-        Some("imported-classification"),
-        Some("Server-only ONNX execution uses runtime-onnx inside image-analysis-classification; imported labels remain the WASM fallback."),
+        Some("Server-only ONNX execution uses runtime-onnx inside image-analysis-classification; WASM builds use imported labels."),
     )];
 
     entries
@@ -137,7 +136,6 @@ fn catalog_entry(
     spec: HuggingFaceModelSpec,
     runtime: ModelRuntimeBackend,
     supported: bool,
-    fallback: Option<&str>,
     note: Option<&str>,
 ) -> ImageClassificationCatalogEntry {
     ImageClassificationCatalogEntry {
@@ -146,7 +144,7 @@ fn catalog_entry(
         task,
         runtime,
         supported,
-        fallback: fallback.map(str::to_string),
+        fallback: None,
         note: note.map(str::to_string),
     }
 }

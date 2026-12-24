@@ -40,9 +40,9 @@ pub struct ImageCaptioningCatalogEntry {
     pub runtime: ImageCaptioningRuntime,
     /// Whether the runtime is available in the default contributor build.
     pub supported: bool,
-    /// Optional fallback entry id.
+    /// Always `None`: a model has no substitute. Kept for compatibility.
     pub fallback: Option<String>,
-    /// Human-readable note for unsupported or fallback-only paths.
+    /// Human-readable note for unsupported paths.
     pub note: Option<String>,
 }
 
@@ -103,8 +103,7 @@ pub fn image_captioning_catalog(
             ImageCaptionPreset::VitGpt2.model_spec(),
             ModelRuntimeBackend::Onnx,
             cfg!(feature = "local-onnx"),
-            Some("imported-caption"),
-            Some("Server-only ONNX execution uses runtime-onnx inside image-analysis-captioning; imported captions remain the WASM fallback."),
+            Some("Server-only ONNX execution uses runtime-onnx inside image-analysis-captioning; WASM builds use imported captions."),
         ),
         catalog_entry(
             "blip-image-captioning-base",
@@ -112,7 +111,6 @@ pub fn image_captioning_catalog(
             ImageCaptionPreset::BlipBase.model_spec(),
             ModelRuntimeBackend::Onnx,
             false,
-            Some("imported-caption"),
             Some("Reference-only until BLIP generation is implemented."),
         ),
     ];
@@ -157,7 +155,6 @@ fn catalog_entry(
     spec: HuggingFaceModelSpec,
     runtime: ModelRuntimeBackend,
     supported: bool,
-    fallback: Option<&str>,
     note: Option<&str>,
 ) -> ImageCaptioningCatalogEntry {
     ImageCaptioningCatalogEntry {
@@ -166,7 +163,7 @@ fn catalog_entry(
         task,
         runtime,
         supported,
-        fallback: fallback.map(str::to_string),
+        fallback: None,
         note: note.map(str::to_string),
     }
 }

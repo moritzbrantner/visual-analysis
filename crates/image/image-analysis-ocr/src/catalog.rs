@@ -182,7 +182,7 @@ pub struct OcrCatalogEntry {
     pub runtime: ModelRuntimeBackend,
     /// Whether this runtime is available in the current build.
     pub supported: bool,
-    /// Optional fallback entry id.
+    /// Always `None`: a model has no substitute. Kept for compatibility.
     pub fallback: Option<String>,
     /// Human-readable note for unsupported or setup-required paths.
     pub note: Option<String>,
@@ -207,11 +207,7 @@ pub fn ocr_catalog() -> Vec<OcrCatalogEntry> {
                 model_id: spec.repo_id_value().unwrap_or(preset.as_str()).to_string(),
                 runtime,
                 supported,
-                fallback: if supported {
-                    None
-                } else {
-                    Some("imported-ocr-document".to_string())
-                },
+                fallback: None,
                 note: match preset {
                     OcrPreset::TrOcrBasePrintedOnnx | OcrPreset::TrOcrBaseHandwrittenOnnx => {
                         Some("Server-only ONNX TrOCR execution requires the `local-onnx` feature and an explicit local model request.".to_string())
