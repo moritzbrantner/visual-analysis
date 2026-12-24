@@ -116,7 +116,6 @@ pub fn image_embedding_catalog(
             ImageEmbeddingPreset::ClipVitBasePatch32.model_spec(),
             ModelRuntimeBackend::Onnx,
             false,
-            Some("hashed-image-fallback"),
             Some("Download the model with model-runtime and run it through an image backend."),
         ),
         catalog_entry(
@@ -125,7 +124,6 @@ pub fn image_embedding_catalog(
             ImageEmbeddingPreset::XenovaClipVitBasePatch32Onnx.model_spec(),
             ModelRuntimeBackend::Onnx,
             false,
-            Some("hashed-image-fallback"),
             Some("ONNX model variant for browser/server embedding backends."),
         ),
         catalog_entry(
@@ -134,7 +132,6 @@ pub fn image_embedding_catalog(
             FaceEmbeddingPreset::OpenCvSFace.model_spec(),
             ModelRuntimeBackend::Onnx,
             false,
-            Some("imported-face-embedding"),
             Some("Download the model with model-runtime and run it through an image backend."),
         ),
     ];
@@ -189,7 +186,6 @@ fn catalog_entry(
     spec: HuggingFaceModelSpec,
     runtime: ModelRuntimeBackend,
     supported: bool,
-    fallback: Option<&str>,
     note: Option<&str>,
 ) -> ImageEmbeddingCatalogEntry {
     ImageEmbeddingCatalogEntry {
@@ -198,7 +194,7 @@ fn catalog_entry(
         task,
         runtime,
         supported,
-        fallback: fallback.map(str::to_string),
+        fallback: None,
         note: note.map(str::to_string),
     }
 }
