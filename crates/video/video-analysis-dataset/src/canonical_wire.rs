@@ -3,7 +3,8 @@
 use media_core::{Timebase, Timestamp};
 use serde_json::{Map, Value};
 
-use super::{AnalysisDataset, AnalysisDatasetBorrowed, AnalysisDatasetOwned, DatasetRecord, TimestampRecord};
+use crate::dataset::{AnalysisDatasetBorrowed, AnalysisDatasetOwned};
+use crate::{AnalysisDataset, DatasetRecord, TimestampRecord};
 
 pub(crate) const CANONICAL_SCHEMA_VERSION: u32 = 3;
 

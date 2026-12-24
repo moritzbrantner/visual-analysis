@@ -219,10 +219,11 @@ def validate() -> list[str]:
 
     scene_text = "\n".join(
         path.read_text()
-        for path in (
-            ROOT / "crates/video/video-analysis-core/src/lib.rs",
-            ROOT / "crates/video/video-analysis-detectors/src/lib.rs",
+        for source in (
+            ROOT / "crates/video/video-analysis-core/src",
+            ROOT / "crates/video/video-analysis-detectors/src",
         )
+        for path in sorted(source.rglob("*.rs"))
     )
     for declaration in (
         r"struct\s+ContentScorer",
