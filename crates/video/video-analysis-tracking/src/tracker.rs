@@ -1,6 +1,6 @@
 //! Associates detections of neighboring frames into tracks by overlap.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use video_analysis_core::{BoundingBox, DetectError, FramePosition, ObservationKind, Result};
 
@@ -137,20 +137,22 @@ impl IouTracker {
             })
             .collect::<Vec<_>>();
 
-        let active_ids = self.tracks.keys().cloned().collect::<Vec<_>>();
+        // Keep the map order through both association passes. A slot identifies
+        // a track until the first insertion below, even for IDs like track-10.
+        let active: Vec<_> = self.tracks.values().collect();
         let mut assignments = vec![None::<String>; detections.len()];
-        let mut used_tracks = BTreeSet::new();
+        let mut used = vec![false; active.len()];
 
         for (index, detection) in detections.iter().enumerate() {
             let Some(hint) = &detection.track_hint else {
                 continue;
             };
-            let Some(track) = self.tracks.get(hint) else {
+            let Ok(slot) = active.binary_search_by(|track| track.id.cmp(hint)) else {
                 continue;
             };
-            if !used_tracks.contains(hint) && compatible(track, detection) {
+            if !used[slot] && compatible(active[slot], detection) {
                 assignments[index] = Some(hint.clone());
-                used_tracks.insert(hint.clone());
+                used[slot] = true;
             }
         }
 
@@ -161,8 +163,8 @@ impl IouTracker {
             if assignments[index].is_some() {
                 continue;
             }
-            for (track_index, track) in self.tracks.values().enumerate() {
-                if used_tracks.contains(&track.id) || !compatible(track, detection) {
+            for (track_index, track) in active.iter().enumerate() {
+                if used[track_index] || !compatible(track, detection) {
                     continue;
                 }
                 let iou = bbox_iou(track.region, detection.region);
@@ -171,34 +173,26 @@ impl IouTracker {
                 }
             }
         }
-        overlaps.sort_by(|left, right| {
+        overlaps.sort_unstable_by(|left, right| {
             right
                 .0
                 .total_cmp(&left.0)
                 .then_with(|| (left.1, left.2).cmp(&(right.1, right.2)))
         });
         for (_, index, track_index) in overlaps {
-            let track_id = &active_ids[track_index];
-            if assignments[index].is_none() && !used_tracks.contains(track_id) {
-                assignments[index] = Some(track_id.clone());
-                used_tracks.insert(track_id.clone());
+            if assignments[index].is_none() && !used[track_index] {
+                assignments[index] = Some(active[track_index].id.clone());
+                used[track_index] = true;
             }
         }
 
-        let assigned = assignments
-            .iter()
-            .filter_map(|assignment| assignment.as_ref())
-            .cloned()
-            .collect::<BTreeSet<_>>();
-        for track_id in active_ids {
-            if !assigned.contains(&track_id) {
-                if let Some(track) = self.tracks.get_mut(&track_id) {
-                    track.missed_frames += 1;
-                }
+        for (track, assigned) in self.tracks.values_mut().zip(used) {
+            if !assigned {
+                track.missed_frames += 1;
             }
         }
 
-        let mut visible = Vec::new();
+        let mut visible = Vec::with_capacity(detections.len());
         for (detection, assignment) in detections.into_iter().zip(assignments) {
             let track_id = assignment.unwrap_or_else(|| self.allocate_track_id());
             let track = self
@@ -303,6 +297,38 @@ mod tests {
             assert_eq!(same.id, first[0].id);
             assert_eq!(same.age_frames, 2);
         }
+    }
+
+    #[test]
+    fn duplicate_hints_fall_back_to_overlap_and_only_unmatched_tracks_age() {
+        let mut tracker = IouTracker::new(TrackingOptions {
+            max_missed_frames: 0,
+            ..Default::default()
+        })
+        .unwrap();
+        let initial = tracker
+            .update(
+                position(0),
+                (0..12)
+                    .map(|i| TrackedDetection::new(BoundingBox::new(i * 30, 0, 20, 20).unwrap())),
+            )
+            .unwrap();
+        let hinted = &initial[9];
+        let other = &initial[1];
+        let visible = tracker
+            .update(
+                position(1),
+                [
+                    TrackedDetection::new(hinted.region).track_hint(&hinted.id),
+                    TrackedDetection::new(other.region).track_hint(&hinted.id),
+                ],
+            )
+            .unwrap();
+        assert_eq!(visible[0].id, hinted.id);
+        assert_eq!(visible[1].id, other.id);
+        assert_eq!(tracker.tracks().count(), 2);
+        tracker.update(position(2), []).unwrap();
+        assert_eq!(tracker.tracks().count(), 0);
     }
 
     #[test]
