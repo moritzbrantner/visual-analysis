@@ -24,17 +24,26 @@ pub fn perceptual_hash_luma(luma: &GrayImage, hash_size: u32) -> String {
     let rows = luma.height() as usize;
     let cols = luma.width() as usize;
     let hash_size = hash_size as usize;
-    let pixels = luma
-        .pixels()
-        .map(|pixel| f64::from(pixel[0]))
-        .collect::<Vec<_>>();
-    let dct_rows = dct_axis(&pixels, rows, cols, 0);
-    let dct = dct_axis(&dct_rows, rows, cols, 1);
-
+    assert!(hash_size <= rows && hash_size <= cols);
+    // Keep the original accumulation order on both axes. Even a small rounding
+    // change near the median can flip a bit in the result.
+    let pixels = &luma.as_raw()[..rows * cols];
+    let mut vertical = vec![0.0; cols];
     let mut low_frequency = Vec::with_capacity(hash_size * hash_size);
-    for y in 0..hash_size {
-        for x in 0..hash_size {
-            let value = dct[y * cols + x];
+    for freq_y in 0..hash_size {
+        vertical.fill(0.0);
+        for (y, row) in pixels.chunks_exact(cols).enumerate() {
+            let weight = dct_weight(freq_y, y, rows);
+            for (sum, &pixel) in vertical.iter_mut().zip(row) {
+                *sum += f64::from(pixel) * weight;
+            }
+        }
+        for freq_x in 0..hash_size {
+            let mut sum = 0.0;
+            for (x, &value) in vertical.iter().enumerate() {
+                sum += (2.0 * value) * dct_weight(freq_x, x, cols);
+            }
+            let value = 2.0 * sum;
             low_frequency.push(if value.abs() < 1.0e-6 { 0.0 } else { value });
         }
     }
@@ -71,34 +80,10 @@ fn parse_hex_hash(value: &str) -> std::result::Result<u64, String> {
         .map_err(|_| "image hash must be a 16 character hexadecimal string".to_string())
 }
 
-fn dct_axis(values: &[f64], rows: usize, cols: usize, axis: usize) -> Vec<f64> {
-    let mut output = vec![0.0; values.len()];
-    if axis == 0 {
-        for freq_y in 0..rows {
-            for x in 0..cols {
-                let mut sum = 0.0;
-                for y in 0..rows {
-                    let angle = std::f64::consts::PI * freq_y as f64 * (2 * y + 1) as f64
-                        / (2 * rows) as f64;
-                    sum += values[y * cols + x] * angle.cos();
-                }
-                output[freq_y * cols + x] = 2.0 * sum;
-            }
-        }
-    } else {
-        for y in 0..rows {
-            for freq_x in 0..cols {
-                let mut sum = 0.0;
-                for x in 0..cols {
-                    let angle = std::f64::consts::PI * freq_x as f64 * (2 * x + 1) as f64
-                        / (2 * cols) as f64;
-                    sum += values[y * cols + x] * angle.cos();
-                }
-                output[y * cols + freq_x] = 2.0 * sum;
-            }
-        }
-    }
-    output
+fn dct_weight(frequency: usize, position: usize, length: usize) -> f64 {
+    let angle =
+        std::f64::consts::PI * frequency as f64 * (2 * position + 1) as f64 / (2 * length) as f64;
+    angle.cos()
 }
 
 fn median(values: &mut [f64]) -> f64 {
@@ -127,6 +112,23 @@ fn binary_hash_to_hex(bits: &[bool]) -> String {
 mod tests {
     use super::*;
     use image::{ImageBuffer, Rgb};
+
+    #[test]
+    fn perceptual_hash_matches_full_dct() {
+        // Golden outputs from the original full two-axis transform.
+        for (width, height, size, expected) in [
+            (32, 32, 8, "a0754cafb16341dd"),
+            (9, 17, 5, "156fc01"),
+            (8, 8, 8, "d4437756140dedb8"),
+            (1, 1, 1, "0"),
+        ] {
+            let image = GrayImage::from_fn(width, height, |x, y| {
+                let i = y * width + x;
+                image::Luma([((i * 73 + i * i / 13) % 256) as u8])
+            });
+            assert_eq!(perceptual_hash_luma(&image, size), expected);
+        }
+    }
 
     #[test]
     fn perceptual_hash_is_compact_hex() {
